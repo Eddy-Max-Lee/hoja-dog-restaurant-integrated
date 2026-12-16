@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .:bot/src:web
+      FLASK_SECRET_KEY: ci-only-flask-secret
+      HOJA_DOC_API_SECRET: ci-only-document-secret
+      LINE_CHANNEL_SECRET: ci-only-line-secret
+      LINE_CHANNEL_ACCESS_TOKEN: ci-only-line-token
+      POSTGRES_PASSWORD: ci-only-database-password
+      ADMIN_LINE_USER_ID: U00000000000000000000000000000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r bot/requirements.txt pytest
+      - name: Confirm private files are excluded
+        run: |
+          python - <<'PY'
+          import subprocess
+          names = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          assert not any(name == '.env' or name.endswith('/.env') for name in names)
+          PY
+      - run: python -m compileall -q bot/src web
+      - name: Core tests
+        run: >-
+          pytest -q
+          web/test_hoja_app.py
+          web/tests/test_notebook_access_security.py
+          web/test_markdown_docs.py
+          bot/tests/test_env_loader_secrets.py
+          bot/tests/test_place_carousel.py
+          bot/tests/test_database_ig_line_replies.py
+          bot/tests/test_instagram_share_and_cookie_retry.py
