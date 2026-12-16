@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+    <title>{{ location.title or "停車場" }}附近停車 | 貪吃狗</title>
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""
+    />
+    <style>
+        :root {
+            --bg: #efe7da;
+            --card: #ffffff;
+            --line: #e3dccf;
+            --text: #2b241d;
+            --subtext: #6b5d4c;
+            --accent: #8b5e3c;
+            --restaurant: #a3451f;
+            /* 大地色系：赭、橄欖、陶土、深棕 */
+            --pin: #6e6252;
+            --pin-moto: #b7832f;
+            --pin-free: #6b7f3a;
+            --band: #f1e6d3;
+            --band-text: #6b4a2b;
+            --go: #9a5b2e;
+            --go-dark: #7a4522;
+            --go-shadow: rgba(122, 69, 34, 0.35);
+            --olive: #55672c;
+            --fab: #5b4636;
+            --pin-active: #3b2a1e;
+            --shadow: 0 8px 24px rgba(30, 24, 16, 0.18);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --panel-w: min(400px, 44vw);
+        }
+        * { box-sizing: border-box; }
+        html { overflow-x: hidden; height: 100%; }
+        body {
+            margin: 0;
+            /* 最後一道防線：任何一處失手，頁面本身都不該橫向捲動 */
+            max-width: 100%;
+            overflow-x: hidden;
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        main.page {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        /* 地圖鋪滿整個畫面，其餘元件都浮在地圖上 */
+        #map {
+            position: absolute;
+            inset: 0;
+            background: #eadfce;
+        }
+        .leaflet-top { margin-top: 112px; }
+        .leaflet-control-layers { display: none; }
+
+        .topbar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: 100%;
+            padding: 10px 12px 12px;
+            background: linear-gradient(rgba(255, 255, 255, 0.97), rgba(255, 255, 255, 0.92));
+            box-shadow: 0 2px 14px rgba(30, 24, 16, 0.12);
+        }
+        .topbar > * { min-width: 0; }
+        .topbar-text { flex: 1 1 auto; }
+        .kicker {
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .08em;
+        }
+        h1 {
+            margin: 2px 0 2px;
+            font-size: 18px;
+            line-height: 1.3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .status {
+            color: var(--subtext);
+            font-size: 12px;
+        }
+        .progress {
+            margin-top: 6px;
+            height: 5px;
+            border-radius: 999px;
+            background: var(--line);
+            overflow: hidden;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--go);
+            transition: width 0.3s ease;
+        }
+        .icon-btn {
+            flex: 0 0 auto;
+            display: inline-grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            background: #fff;
+            color: var(--text);
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
+        .icon-btn[disabled] { opacity: .5; cursor: progress; }
+        .icon-btn[disabled] svg { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .map-chips {
+            position: absolute;
+            top: 116px;
+            right: 12px;
+            z-index: 900;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: flex-end;
+        }
+        .chip {
+            appearance: none;
+            border: 0;
+            border-radius: 999px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: var(--shadow);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .chip.active { background: var(--accent); color: #fff; }
+
+        /* 底部浮層：車種 / 定位按鈕、停車場卡片、導航大按鈕 */
+        .sheet {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        .layout {
+            display: grid;
+            /* minmax(0, 1fr) 而不是預設的 auto：grid 軌道預設以子元素的 min-content
+               為下限，橫向捲動的停車場清單會把整個版面撐開 */
+            grid-template-columns: minmax(0, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 0 12px calc(12px + var(--safe-bottom));
+        }
+        .layout > * { min-width: 0; }
+        .sheet .layout > * { pointer-events: auto; }
+        .fab-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 10px;
+            pointer-events: none !important;
+        }
+        .fab-row > * { pointer-events: auto; }
+        .seg {
+            display: inline-flex;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 16px;
+            background: var(--fab);
+            box-shadow: var(--shadow);
+        }
+        .seg-btn {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 40px;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 12px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .seg-btn svg { width: 18px; height: 18px; fill: currentColor; }
+        .seg-btn.active { background: #fff; color: var(--fab); }
+        .seg-btn[disabled] { opacity: .45; cursor: not-allowed; }
+        .fab {
+            appearance: none;
+            display: grid;
+            place-items: center;
+            width: 52px;
+            height: 52px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--fab);
+            color: #fff;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+        }
+        .fab svg { width: 26px; height: 26px; fill: currentColor; }
+
+        .selected-empty {
+            padding: 14px 16px;
+            border-radius: 18px;
+            background: var(--card);
+            box-shadow: var(--shadow);
+            color: var(--subtext);
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        .gallery {
+            display: flex;
+            gap: 10px;
+            /* 只有清單自己可以橫向捲動，不能傳染給外層 */
+            min-width: 0;
+            max-width: 100%;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            padding: 2px 2px 6px;
+            scroll-snap-type: x mandatory;
+            scroll-padding: 2px;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .gallery::-webkit-scrollbar { display: none; }
+        .lot-card {
+            /* 露出下一張的邊緣，讓人知道可以左右滑 */
+            flex: 0 0 94%;
+            max-width: 94%;
+            min-width: 0;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            background: var(--card);
+            border-radius: 18px;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            user-select: none;
+        }
+        .lot-card__band {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            background: var(--band);
+            color: var(--band-text);
+            font-size: 13px;
+            font-weight: 800;
+        }
+        .lot-card__count { color: rgba(107, 74, 43, .7); font-variant-numeric: tabular-nums; }
+        .lot-card__body { padding: 10px 14px 12px; }
+        .lot-card__head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .lot-card__name {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 900;
+            line-height: 1.35;
+        }
+        .price-chip {
+            flex: 0 0 auto;
+            display: inline-grid;
+            place-items: center;
+            min-width: 30px;
+            height: 26px;
+            padding: 0 7px;
+            border-radius: 8px;
+            background: var(--pin);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 900;
+        }
+        .price-chip--free { background: var(--pin-free); }
+        .lot-card__line {
+            margin-top: 4px;
+            color: var(--subtext);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .open { color: var(--olive); font-weight: 800; }
+        .lot-card__foot {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        .badge {
+            border-radius: 999px;
+            padding: 2px 9px;
+            background: #f3efe8;
+            color: var(--subtext);
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .updated {
+            color: #8f8577;
+            font-size: 12px;
+        }
+        .updated::before {
+            content: "";
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin-right: 5px;
+            border-radius: 999px;
+            background: var(--pin-free);
+            vertical-align: 1px;
+        }
+        .nav-cta {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 54px;
+            padding: 12px 18px;
+            border-radius: 999px;
+            background: var(--go);
+            color: #fff;
+            text-decoration: none;
+            font-size: 17px;
+            font-weight: 900;
+            box-shadow: 0 10px 24px var(--go-shadow);
+        }
+        .nav-cta:active { background: var(--go-dark); }
+        .nav-cta svg { width: 24px; height: 24px; fill: currentColor; }
+        .nav-cta[aria-disabled="true"] { background: #b9b2a7; box-shadow: none; pointer-events: none; }
+
+        /* 停車場圖釘：水滴形，裡面寫收費狀態（免／$／P） */
+        .map-hit {
+            width: 44px;
+            height: 48px;
+            display: grid;
+            place-items: end center;
+            background: none;
+            border: 0;
+            padding: 0;
+            cursor: pointer;
+        }
+        .pin {
+            position: relative;
+            width: 34px;
+            height: 34px;
+            margin-bottom: 6px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            background: var(--pin);
+            border: 2px solid #fff;
+            box-shadow: 0 3px 8px rgba(20, 16, 10, .4);
+            transition: transform .18s ease;
+        }
+        .pin__label {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            transform: rotate(45deg);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 900;
+        }
+        .pin--moto { background: var(--pin-moto); }
+        .pin--free { background: var(--pin-free); }
+        .pin--active { background: var(--pin-active); transform: rotate(-45deg) scale(1.25); z-index: 2; }
+        .map-hit--restaurant { width: 56px; height: 56px; place-items: center; cursor: default; }
+        .map-pin--restaurant {
+            width: 42px;
+            height: 42px;
+            display: grid;
+            place-items: center;
+            border-radius: 999px;
+            background: var(--restaurant);
+            border: 3px solid #fff;
+            box-shadow: 0 0 0 7px rgba(163, 69, 31, .18), 0 4px 12px rgba(30, 20, 10, .5);
+        }
+        .map-pin--restaurant svg { width: 22px; height: 22px; fill: #fff; }
+        .user-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 999px;
+            background: var(--fab);
+            border: 3px solid #fff;
+            box-shadow: 0 0 0 8px rgba(91, 70, 54, .22);
+        }
+        .lot-card--active { box-shadow: 0 0 0 3px var(--go), var(--shadow); }
+
+        /* 竪屏／窄螢幕時 .panel 不存在於版面，標題列與卡片照舊各自浮在地圖上 */
+        .panel { display: contents; }
+
+        /* 橫向螢幕與桌機：標題、篩選、卡片清單收進左側欄，地圖讓出右邊。
+           JS 的 SIDE_LAYOUT_QUERY 必須跟這條 media query 一致 */
+        @media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
+            #map { left: var(--panel-w); }
+            .leaflet-top { margin-top: 0; }
+            .map-chips { top: 12px; }
+            .panel {
+                position: absolute;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                z-index: 1000;
+                display: flex;
+                flex-direction: column;
+                width: var(--panel-w);
+                background: var(--bg);
+                box-shadow: 4px 0 18px rgba(30, 24, 16, 0.14);
+            }
+            .topbar { position: static; flex: 0 0 auto; box-shadow: none; border-bottom: 1px solid var(--line); }
+            .sheet { position: static; flex: 1 1 auto; min-height: 0; pointer-events: auto; }
+            .layout {
+                display: flex;
+                flex-direction: column;
+                height: 100%;
+                max-width: none;
+                padding: 12px 12px calc(12px + var(--safe-bottom));
+            }
+            .fab-row { pointer-events: auto !important; }
+            .seg { align-self: flex-start; }
+            /* 定位鈕留在地圖右下角，不跟清單擠在側欄 */
+            .fab { position: fixed; right: 16px; bottom: calc(20px + var(--safe-bottom)); z-index: 1000; }
+            .gallery {
+                flex: 1 1 auto;
+                flex-direction: column;
+                min-height: 0;
+                overflow-x: hidden;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                scroll-snap-type: none;
+                padding: 4px 4px 8px;
+                scrollbar-width: thin;
+            }
+            .gallery::-webkit-scrollbar { display: block; width: 6px; }
+            .gallery::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+            .lot-card { flex: 0 0 auto; max-width: 100%; }
+            .selected-empty { flex: 0 0 auto; }
+            .nav-cta { flex: 0 0 auto; }
+        }
+        @media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+            /* 橫拿手機：高度只剩 ~390px，壓縮標題列和按鈕 */
+            .topbar { padding: 6px 10px 8px; }
+            .kicker { display: none; }
+            h1 { font-size: 16px; }
+            .nav-cta { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+            .seg-btn { min-height: 34px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .pin, .progress-bar { transition: none; }
+            .icon-btn[disabled] svg { animation: none; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <div id="map" role="application" aria-label="停車場地圖"></div>
+
+        <div class="map-chips">
+            <button class="chip" type="button" id="aerialBtn" aria-pressed="false">空照圖</button>
+            <button class="chip" type="button" id="recenterBtn">回到目的地</button>
+        </div>
+
+        <div class="panel">
+        <header class="topbar">
+            {% if back_url %}
+            <a class="icon-btn back-link" href="{{ back_url }}" aria-label="回到詳細資訊">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>
+            </a>
+            {% endif %}
+            <div class="topbar-text">
+                <div class="kicker">貪吃狗停車助手</div>
+                <h1>{{ location.title or "未命名店家" }} 附近停車</h1>
+                <div class="status" id="status" aria-live="polite">
+                    {% if location.parkingCacheUpdatedAt %}已載入最近一次快取{% else %}正在搜尋附近停車場…{% endif %}
+                </div>
+                <div class="progress" id="parkingProgress" role="progressbar" aria-label="停車場搜尋進度" hidden>
+                    <div class="progress-bar" id="parkingProgressBar"></div>
+                </div>
+            </div>
+            <button class="icon-btn" type="button" id="refreshBtn" aria-label="重新搜索" title="重新搜索">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3A8 8 0 1 0 19.9 13h-2.1a6 6 0 1 1-1.5-6.2L13 10h7V3z"/></svg>
+                <span class="sr-only">重新搜索</span>
+            </button>
+        </header>
+
+        <section class="sheet" aria-labelledby="sheetTitle">
+            <div class="layout">
+                <div class="fab-row">
+                    <div class="seg" id="vehicleSeg" role="group" aria-label="車種">
+                        <button class="seg-btn" type="button" data-mode="car" data-label="汽車">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+                            <span class="seg-text">汽車</span>
+                        </button>
+                        <button class="seg-btn" type="button" data-mode="moto" data-label="機車">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7h-3l-1-2H9v2h4l.8 1.6-2.4 4.4H9.3l-1.6-3.2H4v2h2.1l1.1 2.2A4.5 4.5 0 1 0 12 19h4a4.5 4.5 0 1 0 3-8Zm-12.5 13a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5ZM16 19a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/></svg>
+                            <span class="seg-text">機車</span>
+                        </button>
+                        <button class="seg-btn" type="button" data-mode="all" data-label="全部">
+                            <span class="seg-text">全部</span>
+                        </button>
+                    </div>
+                    <button class="fab" type="button" id="locateBtn" aria-label="顯示我的位置">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.1A7 7 0 0 0 13 5.1V3h-2v2.1A7 7 0 0 0 5.1 11H3v2h2.1a7 7 0 0 0 5.9 5.9V21h2v-2.1a7 7 0 0 0 5.9-5.9H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
+                    </button>
+                </div>
+                <h2 class="sr-only" id="sheetTitle">目前選定停車場</h2>
+                <div id="selectedLotCard" class="selected-empty">點地圖上的停車場圖釘，或左右滑動卡片切換停車場。</div>
+                <a class="nav-cta" id="navCta" href="#" target="_blank" rel="noopener" aria-disabled="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+                    點此導航至停車場入口
+                </a>
+            </div>
+        </section>
+        </div>
+    </main>
+
+    <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""
+    ></script>
+    <script>
+        const RESTAURANT = {
+            name: {{ (location.title or "未命名店家")|tojson }},
+            address: {{ (location.address or "")|tojson }},
+            lat: Number({{ location.lat|tojson }}),
+            lng: Number({{ location.lng|tojson }}),
+        };
+        const INITIAL_LOTS = {{ (location.parkingCacheJson or [])|tojson }};
+        const REFRESH_URL = {{ refresh_url|tojson }};
+        const CACHE_URL = {{ cache_url|tojson }};
+        // Coordinate mode (a place not in any notebook yet) fetches lots directly instead of polling a cache.
+        const LOTS_URL = {{ (lots_url or "")|tojson }};
+        const HAS_CACHE = {{ (location.parkingCacheUpdatedAt or "")|tojson }} !== "";
+        const INITIAL_UPDATED_AT = {{ (location.parkingCacheUpdatedAt or "")|tojson }};
+
+        // Must match the side-panel media query in the stylesheet.
+        const SIDE_LAYOUT_QUERY = window.matchMedia("(min-width: 900px), (orientation: landscape) and (min-width: 640px)");
+        const isSideLayout = () => SIDE_LAYOUT_QUERY.matches;
+
+        // Portrait overlays cover the top and bottom of the map; in the side layout the map only has
+        // the chips (top right) and the locate button (bottom right) on it.
+        function viewPadding() {
+            if (isSideLayout()) return { topLeft: [40, 40], bottomRight: [90, 40] };
+            return { topLeft: [36, 150], bottomRight: [36, 320] };
+        }
+
+        const state = {
+            map: null,
+            restaurantMarker: null,
+            userMarker: null,
+            parkingLayer: null,
+            connectLine: null,
+            vehicleMode: "car",
+            allLots: INITIAL_LOTS,
+            visibleLots: [],
+            activeLotId: "",
+            activeLotIndex: -1,
+            ignoreGalleryScroll: false,
+            wheelLockedUntil: 0,
+            mapMode: "distance", // distance | aerial
+            baseLayers: { street: null, satellite: null },
+            updatedAt: INITIAL_UPDATED_AT ? new Date(INITIAL_UPDATED_AT) : null,
+        };
+
+        const els = {
+            vehicleSeg: document.getElementById("vehicleSeg"),
+            refreshBtn: document.getElementById("refreshBtn"),
+            recenterBtn: document.getElementById("recenterBtn"),
+            aerialBtn: document.getElementById("aerialBtn"),
+            locateBtn: document.getElementById("locateBtn"),
+            navCta: document.getElementById("navCta"),
+            status: document.getElementById("status"),
+            selectedLotCard: document.getElementById("selectedLotCard"),
+            progress: document.getElementById("parkingProgress"),
+            progressBar: document.getElementById("parkingProgressBar"),
+        };
+
+        // Overpass gives no real progress, so the bar eases toward 90% and jumps to 100% on arrival.
+        let progressTimer = null;
+        function startProgress() {
+            let value = 8;
+            els.progress.hidden = false;
+            els.progress.setAttribute("aria-valuenow", String(value));
+            els.progressBar.style.width = `${value}%`;
+            window.clearInterval(progressTimer);
+            progressTimer = window.setInterval(() => {
+                value += (90 - value) * 0.12;
+                els.progressBar.style.width = `${value}%`;
+                els.progress.setAttribute("aria-valuenow", String(Math.round(value)));
+            }, 300);
+        }
+
+        function finishProgress() {
+            window.clearInterval(progressTimer);
+            els.progressBar.style.width = "100%";
+            window.setTimeout(() => {
+                els.progress.hidden = true;
+                els.progressBar.style.width = "0%";
+            }, 400);
+        }
+
+        function setStatus(message, tone = "normal") {
+            els.status.textContent = message;
+            els.status.style.color = tone === "error" ? "#b13f2d" : "var(--subtext)";
+        }
+
+        function escapeHtml(str = "") {
+            return String(str)
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function lotKind(lot) {
+            const kinds = lot?.vehicleKinds || [];
+            if (kinds.includes("car") && kinds.includes("moto")) return "mixed";
+            if (kinds.includes("moto")) return "moto";
+            return "car";
+        }
+
+        // OpenStreetMap 在台灣幾乎沒有費率（charge）資料，只有 fee=yes/no：
+        // 圖釘只寫看得出來的事——免費「免」、收費「$」、不明「P」。
+        function feeState(tags) {
+            const t = tags && typeof tags === "object" ? tags : {};
+            const fee = String(t.fee ?? t["parking:fee"] ?? "").trim().toLowerCase();
+            const charge = String(t.charge ?? t["charge:hour"] ?? "").trim();
+            if (fee === "no") return { pin: "免", text: "免費", free: true };
+            if (fee === "yes" || charge) {
+                const amount = charge.match(/\d+/);
+                return { pin: amount ? `$${amount[0]}` : "$", text: charge ? `收費（${charge}）` : "收費", free: false };
+            }
+            return { pin: "P", text: "收費方式未提供", free: false };
+        }
+
+        function openingHoursText(tags) {
+            const raw = String((tags && tags.opening_hours) || "").trim();
+            if (!raw) return "";
+            if (raw === "24/7") return "24H";
+            return raw;
+        }
+
+        function capacityText(lot) {
+            const raw = String((lot.tags && lot.tags.capacity) || "").trim();
+            if (/^\d+$/.test(raw)) return `車位 ${raw}`;
+            return String(lot.capacitySummary || "").trim();
+        }
+
+        function relativeUpdatedText(date) {
+            if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
+            const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+            if (minutes < 1) return "剛剛更新";
+            if (minutes < 60) return `${minutes} 分鐘前更新`;
+            const hours = Math.round(minutes / 60);
+            if (hours < 48) return `${hours} 小時前更新`;
+            return `${Math.round(hours / 24)} 天前更新`;
+        }
+
+        const ICONS = {
+            restaurant: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3c-1.7 0-3 1.3-3 3v15h2v-8h2v8h2V6c0-1.7-1.3-3-3-3Zm8 0v8c0 1.7-1.3 3-3 3v7h-2V3h2v8h1V3h2Z"/></svg>',
+        };
+
+        function buildLotIcon(lot, active) {
+            const fee = feeState(lot.tags);
+            const classes = ["pin"];
+            if (fee.free) classes.push("pin--free");
+            else if (lotKind(lot) === "moto") classes.push("pin--moto");
+            if (active) classes.push("pin--active");
+            return L.divIcon({
+                className: "",
+                html: `<div class="map-hit"><div class="${classes.join(" ")}"><span class="pin__label">${escapeHtml(fee.pin)}</span></div></div>`,
+                iconSize: [44, 48],
+                iconAnchor: [22, 48],
+            });
+        }
+
+        function buildRestaurantIcon() {
+            return L.divIcon({
+                className: "",
+                html: `<div class="map-hit map-hit--restaurant"><div class="map-pin--restaurant">${ICONS.restaurant}</div></div>`,
+                iconSize: [56, 56],
+                iconAnchor: [28, 28],
+            });
+        }
+
+        function buildGoogleMapsUrl(lot) {
+            const params = new URLSearchParams({ api: "1", destination: `${lot.lat},${lot.lng}`, travelmode: "driving" });
+            return `https://www.google.com/maps/dir/?${params.toString()}`;
+        }
+
+        function buildAppleMapsUrl(lot) {
+            const params = new URLSearchParams({ daddr: `${lot.lat},${lot.lng}`, dirflg: "d", q: lot.name || "停車場" });
+            return `https://maps.apple.com/?${params.toString()}`;
+        }
+
+        // 三個導航出口的決策成本高於價值：偵測裝置給一個預設即可
+        const PREFERS_APPLE_MAPS = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent || "");
+
+        function navUrlFor(lot) {
+            return PREFERS_APPLE_MAPS ? buildAppleMapsUrl(lot) : buildGoogleMapsUrl(lot);
+        }
+
+        function filterLotsByMode(lots, mode) {
+            if (mode === "all") return [...lots];
+            return lots.filter((lot) => (lot.vehicleKinds || []).includes(mode));
+        }
+
+        function sortLotsByDistance(lots) {
+            return [...lots].sort((a, b) => {
+                const da = Number.isFinite(Number(a.distance)) ? Number(a.distance) : Number.POSITIVE_INFINITY;
+                const db = Number.isFinite(Number(b.distance)) ? Number(b.distance) : Number.POSITIVE_INFINITY;
+                if (da !== db) return da - db;
+                return String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant");
+            });
+        }
+
+        function distanceTextFromMeters(distanceM) {
+            const d = Number(distanceM);
+            if (!Number.isFinite(d) || d <= 0) return "";
+            if (d < 1000) return `${Math.round(d)} 公尺`;
+            return `${(d / 1000).toFixed(1)} 公里`;
+        }
+
+        function buildLotCardHtml(lot, index, total) {
+            const fee = feeState(lot.tags);
+            const hours = openingHoursText(lot.tags);
+            const distText = distanceTextFromMeters(lot.distance);
+            const walkText = String(lot.walkTimeText || "").trim();
+            const capacity = capacityText(lot);
+            const updated = relativeUpdatedText(state.updatedAt);
+            const kinds = [];
+            if ((lot.vehicleKinds || []).includes("car")) kinds.push('<span class="badge">汽車</span>');
+            if ((lot.vehicleKinds || []).includes("moto")) kinds.push('<span class="badge">機車</span>');
+            const statusLine = [
+                `<span>${escapeHtml(fee.text)}</span>`,
+                hours ? `<span class="open">${escapeHtml(hours)}</span>` : "<span>營業時間未提供</span>",
+            ].join(" · ");
+            const distanceLine = [distText ? `距離目的地 ${escapeHtml(distText)}` : "", escapeHtml(walkText)]
+                .filter(Boolean)
+                .join(" · ");
+            const extraLine = [capacity, lot.address].filter(Boolean).map(escapeHtml).join(" · ");
+            return `
+                <article class="lot-card" data-index="${index}" tabindex="0" role="button" aria-label="停車場 ${index + 1}：${escapeHtml(lot.name || "未命名停車場")}">
+                    <div class="lot-card__band">
+                        <span>暫無即時車位資訊</span>
+                        <span class="lot-card__count">${index + 1} / ${total}</span>
+                    </div>
+                    <div class="lot-card__body">
+                        <div class="lot-card__head">
+                            <span class="price-chip${fee.free ? " price-chip--free" : ""}">${escapeHtml(fee.pin)}</span>
+                            <h3 class="lot-card__name">${escapeHtml(lot.name || "未命名停車場")}</h3>
+                        </div>
+                        <div class="lot-card__line">${statusLine}</div>
+                        ${distanceLine ? `<div class="lot-card__line">${distanceLine}</div>` : ""}
+                        ${extraLine ? `<div class="lot-card__line">${extraLine}</div>` : ""}
+                        <div class="lot-card__foot">
+                            <div class="badge-row">${kinds.join("")}</div>
+                            ${updated ? `<span class="updated">${escapeHtml(updated)}</span>` : ""}
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderLotGallery(lots) {
+            if (!lots.length) {
+                els.selectedLotCard.className = "selected-empty";
+                els.selectedLotCard.textContent = "目前沒有符合條件的停車場，可切換汽機車或按右上角重新搜索。";
+                return;
+            }
+            els.selectedLotCard.className = "gallery";
+            els.selectedLotCard.innerHTML = lots.map((lot, idx) => buildLotCardHtml(lot, idx, lots.length)).join("");
+        }
+
+        function getGalleryCards() {
+            return [...els.selectedLotCard.querySelectorAll(".lot-card")];
+        }
+
+        function scrollGalleryToIndex(index) {
+            const card = els.selectedLotCard.querySelector(`.lot-card[data-index="${index}"]`);
+            if (!card) return;
+            state.ignoreGalleryScroll = true;
+            card.scrollIntoView({ behavior: "smooth", block: "nearest", inline: isSideLayout() ? "nearest" : "start" });
+            window.setTimeout(() => {
+                state.ignoreGalleryScroll = false;
+            }, 450);
+        }
+
+        function updateNavCta(lot) {
+            if (!lot) {
+                els.navCta.href = "#";
+                els.navCta.setAttribute("aria-disabled", "true");
+                return;
+            }
+            els.navCta.href = navUrlFor(lot);
+            els.navCta.setAttribute("aria-disabled", "false");
+            els.navCta.setAttribute("aria-label", `導航至 ${lot.name || "停車場"} 入口`);
+        }
+
+        function drawLots(lots) {
+            state.parkingLayer.clearLayers();
+            lots.forEach((lot, index) => {
+                const active = state.activeLotId === lot.id;
+                const marker = L.marker([lot.lat, lot.lng], {
+                    icon: buildLotIcon(lot, active),
+                    keyboard: true,
+                    alt: `${lot.name || "未命名停車場"}，${feeState(lot.tags).text}`,
+                    riseOnHover: true,
+                    zIndexOffset: active ? 400 : 0,
+                }).addTo(state.parkingLayer);
+                marker.on("click", () => focusLot(index, { source: "marker", scroll: true }));
+            });
+        }
+
+        function ensureBaseLayer(mode) {
+            if (!state.map) return;
+            const want = mode === "aerial" ? "satellite" : "street";
+            const next = state.baseLayers[want];
+            const other = state.baseLayers[want === "street" ? "satellite" : "street"];
+            if (next && !state.map.hasLayer(next)) next.addTo(state.map);
+            if (other && state.map.hasLayer(other)) state.map.removeLayer(other);
+        }
+
+        function ensureConnectLine(lot) {
+            if (!state.map) return;
+            if (!lot) {
+                if (state.connectLine) {
+                    state.map.removeLayer(state.connectLine);
+                    state.connectLine = null;
+                }
+                return;
+            }
+            const points = [[RESTAURANT.lat, RESTAURANT.lng], [lot.lat, lot.lng]];
+            if (!state.connectLine) {
+                state.connectLine = L.polyline(points, { color: "#8b5e3c", weight: 3, opacity: 0.85, dashArray: "7 7" }).addTo(state.map);
+            } else {
+                state.connectLine.setLatLngs(points);
+            }
+        }
+
+        function fitPoints(points, maxZoom = 17) {
+            const padding = viewPadding();
+            state.map.fitBounds(L.latLngBounds(points), {
+                animate: true,
+                maxZoom,
+                paddingTopLeft: padding.topLeft,
+                paddingBottomRight: padding.bottomRight,
+            });
+        }
+
+        function applyMapViewForSelection(lot, { source = "gallery" } = {}) {
+            if (!state.map || !lot) return;
+            ensureConnectLine(state.mapMode === "aerial" ? null : lot);
+            if (source === "marker") return; // 地圖點圖釘：不自動 zoom/pan
+            if (source === "init") {
+                // 剛打開先看全區，像停車 App 一樣一眼看到所有圖釘
+                fitPoints([[RESTAURANT.lat, RESTAURANT.lng], ...state.visibleLots.map((item) => [item.lat, item.lng])]);
+                return;
+            }
+            if (state.mapMode === "aerial") {
+                fitPoints([[lot.lat, lot.lng]], 19);
+                return;
+            }
+            fitPoints([[RESTAURANT.lat, RESTAURANT.lng], [lot.lat, lot.lng]]);
+        }
+
+        function focusLot(index, options = {}) {
+            const lot = state.visibleLots[index];
+            if (!lot) return;
+            const { scroll = true, source = "gallery" } = options;
+            state.activeLotId = lot.id;
+            state.activeLotIndex = index;
+            drawLots(state.visibleLots);
+            getGalleryCards().forEach((card) => {
+                const active = Number(card.dataset.index) === index;
+                card.classList.toggle("lot-card--active", active);
+                card.setAttribute("aria-current", active ? "true" : "false");
+            });
+            if (scroll) scrollGalleryToIndex(index);
+            updateNavCta(lot);
+            applyMapViewForSelection(lot, { source });
+        }
+
+        // 0 筆的篩選鈕要點不下去，而不是點了得到空清單
+        function refreshVehicleSegCounts() {
+            [...els.vehicleSeg.querySelectorAll(".seg-btn")].forEach((btn) => {
+                const count = filterLotsByMode(state.allLots, btn.dataset.mode).length;
+                btn.querySelector(".seg-text").textContent = `${btn.dataset.label} ${count}`;
+                btn.disabled = count === 0;
+                btn.setAttribute("aria-disabled", String(count === 0));
+            });
+        }
+
+        function setVehicleMode(mode) {
+            state.vehicleMode = mode;
+            [...els.vehicleSeg.querySelectorAll(".seg-btn")].forEach((item) => {
+                const active = item.dataset.mode === mode;
+                item.classList.toggle("active", active);
+                item.setAttribute("aria-pressed", String(active));
+            });
+        }
+
+        function refreshVisibleLots() {
+            // 預設的汽車沒有資料、但機車有時，自動切過去，免得一打開就是空地圖
+            if (!filterLotsByMode(state.allLots, state.vehicleMode).length && state.allLots.length) setVehicleMode("all");
+            refreshVehicleSegCounts();
+            state.visibleLots = sortLotsByDistance(filterLotsByMode(state.allLots, state.vehicleMode));
+            state.activeLotId = state.visibleLots[0] ? state.visibleLots[0].id : "";
+            state.activeLotIndex = state.visibleLots.length ? 0 : -1;
+            drawLots(state.visibleLots);
+            renderLotGallery(state.visibleLots);
+            if (state.visibleLots.length) {
+                focusLot(0, { source: "init", scroll: false });
+                setStatus(`找到 ${state.visibleLots.length} 筆停車場資料`);
+            } else {
+                ensureConnectLine(null);
+                updateNavCta(null);
+                setStatus("目前沒有符合條件的停車場，可按右上角重新搜索", "normal");
+            }
+        }
+
+        async function fetchLotsDirectly() {
+            const response = await fetch(LOTS_URL, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const payload = await response.json();
+            if (!response.ok || !payload.ok) throw new Error(payload.error || "搜尋失敗");
+            const lots = Array.isArray(payload.lots) ? payload.lots : [];
+            state.allLots = lots;
+            state.updatedAt = new Date();
+            refreshVisibleLots();
+            setStatus(lots.length ? `找到 ${lots.length} 筆停車場資料` : "附近沒有查到停車場");
+        }
+
+        async function refreshParkingCache() {
+            els.refreshBtn.disabled = true;
+            setStatus(HAS_CACHE ? "已開始重新搜索，稍後自動更新…" : "正在搜尋附近停車場…");
+            startProgress();
+            if (LOTS_URL) {
+                try {
+                    await fetchLotsDirectly();
+                } catch (error) {
+                    console.error(error);
+                    setStatus(`搜尋停車場失敗：${error.message}`, "error");
+                } finally {
+                    finishProgress();
+                    els.refreshBtn.disabled = false;
+                }
+                return;
+            }
+            try {
+                const response = await fetch(REFRESH_URL, {
+                    method: "POST",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                });
+                const payload = await response.json();
+                if (!(response.ok || response.status === 202) || !payload.ok) throw new Error(payload.error || "重搜失敗");
+                const before = JSON.stringify(state.allLots || []);
+                let updated = false;
+                for (let attempt = 0; attempt < 6; attempt += 1) {
+                    await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 1200 : 1800));
+                    const cacheResponse = await fetch(CACHE_URL, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                    });
+                    const cachePayload = await cacheResponse.json();
+                    if (!cacheResponse.ok || !cachePayload.ok) continue;
+                    const nextLots = Array.isArray(cachePayload.lots) ? cachePayload.lots : [];
+                    const after = JSON.stringify(nextLots);
+                    if (after !== before || attempt === 5) {
+                        state.allLots = nextLots;
+                        state.updatedAt = cachePayload.updatedAt ? new Date(cachePayload.updatedAt) : new Date();
+                        refreshVisibleLots();
+                        setStatus(nextLots.length ? `已更新 ${nextLots.length} 筆停車場資料` : "已更新，但附近沒有查到停車場");
+                        updated = true;
+                        break;
+                    }
+                }
+                if (!updated) setStatus("重新搜索已送出，請稍後再看一次", "normal");
+            } catch (error) {
+                console.error(error);
+                setStatus(`重新搜索失敗：${error.message}`, "error");
+            } finally {
+                finishProgress();
+                els.refreshBtn.disabled = false;
+            }
+        }
+
+        function initMap() {
+            state.map = L.map("map", { zoomControl: false, attributionControl: false })
+                .setView([RESTAURANT.lat, RESTAURANT.lng], 17);
+            // 底部被卡片蓋住、右上角放了按鈕，OSM 授權標示改放左上角
+            L.control.attribution({ position: "topleft", prefix: false }).addTo(state.map);
+            // CARTO 的 light_all 端點已改為需要 API key，每一塊圖磚都回傳
+            // 「API KEY REQUIRED」浮水印，因此改用 OSM 官方圖磚（免金鑰）。
+            // OSM 只供到 zoom 19，且不提供 @2x，所以拿掉 {r}。
+            const streetLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                // 衛星圖層可以到 20，兩層的上限若不一致，切回街道圖時會出現空白。
+                // maxNativeZoom 讓 Leaflet 把 z19 的圖磚放大來補 z20。
+                maxNativeZoom: 19,
+                maxZoom: 20,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+            });
+            const satelliteLayer = L.tileLayer(
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                {
+                    maxZoom: 20,
+                    attribution: "&copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+                },
+            );
+            state.baseLayers = { street: streetLayer, satellite: satelliteLayer };
+            streetLayer.addTo(state.map);
+
+            state.parkingLayer = L.layerGroup().addTo(state.map);
+            state.restaurantMarker = L.marker([RESTAURANT.lat, RESTAURANT.lng], {
+                icon: buildRestaurantIcon(),
+                keyboard: false,
+                alt: `${RESTAURANT.name || "目的地"}（目的地）`,
+                // 目的地是空間錨點：永遠壓在停車場圖釘之上，也不受車種篩選影響
+                zIndexOffset: 1000,
+            }).addTo(state.map);
+        }
+
+        function showUserLocation() {
+            if (!navigator.geolocation) {
+                setStatus("這個瀏覽器不支援定位", "error");
+                return;
+            }
+            setStatus("正在取得你的位置…");
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const here = [position.coords.latitude, position.coords.longitude];
+                    if (!state.userMarker) {
+                        state.userMarker = L.marker(here, {
+                            icon: L.divIcon({ className: "", html: '<div class="user-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }),
+                            keyboard: false,
+                            alt: "你的位置",
+                            zIndexOffset: 1200,
+                        }).addTo(state.map);
+                    } else {
+                        state.userMarker.setLatLng(here);
+                    }
+                    fitPoints([here, [RESTAURANT.lat, RESTAURANT.lng]], 17);
+                    setStatus("已顯示你的位置");
+                },
+                () => {
+                    setStatus("無法取得位置，請確認已允許定位", "error");
+                    state.map.setView([RESTAURANT.lat, RESTAURANT.lng], 17, { animate: true });
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+            );
+        }
+
+        function bindEvents() {
+            // 整張卡片可點，取代每張卡片再多一顆「在地圖上查看」
+            els.selectedLotCard.addEventListener("click", (event) => {
+                const card = event.target.closest(".lot-card");
+                if (!card) return;
+                focusLot(Number(card.dataset.index), { source: "card", scroll: false });
+            });
+            els.selectedLotCard.addEventListener("keydown", (event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                const card = event.target.closest(".lot-card");
+                if (!card) return;
+                event.preventDefault();
+                focusLot(Number(card.dataset.index), { source: "card", scroll: false });
+            });
+
+            els.vehicleSeg.addEventListener("click", (event) => {
+                const btn = event.target.closest(".seg-btn");
+                if (!btn || btn.disabled) return;
+                setVehicleMode(btn.dataset.mode);
+                refreshVisibleLots();
+            });
+
+            els.recenterBtn.addEventListener("click", () => {
+                state.map.setView([RESTAURANT.lat, RESTAURANT.lng], 17, { animate: true });
+            });
+
+            els.aerialBtn.addEventListener("click", () => {
+                state.mapMode = state.mapMode === "aerial" ? "distance" : "aerial";
+                const aerial = state.mapMode === "aerial";
+                els.aerialBtn.classList.toggle("active", aerial);
+                els.aerialBtn.setAttribute("aria-pressed", String(aerial));
+                ensureBaseLayer(state.mapMode);
+                const lot = state.visibleLots[state.activeLotIndex];
+                if (lot) applyMapViewForSelection(lot, { source: "mode" });
+            });
+
+            els.locateBtn.addEventListener("click", showUserLocation);
+            els.refreshBtn.addEventListener("click", refreshParkingCache);
+
+            // 滑鼠滾輪：側欄是直向清單，原生捲動即可；底部橫向卡片則一格滾輪換一張
+            els.selectedLotCard.addEventListener("wheel", (event) => {
+                if (isSideLayout() || !state.visibleLots.length) return;
+                if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return; // 觸控板橫滑交給原生捲動
+                event.preventDefault();
+                const now = Date.now();
+                if (now < state.wheelLockedUntil || Math.abs(event.deltaY) < 4) return;
+                state.wheelLockedUntil = now + 320;
+                const step = event.deltaY > 0 ? 1 : -1;
+                const next = Math.min(state.visibleLots.length - 1, Math.max(0, state.activeLotIndex + step));
+                if (next !== state.activeLotIndex) focusLot(next, { source: "card", scroll: true });
+            }, { passive: false });
+
+            els.selectedLotCard.addEventListener("scroll", () => {
+                // 側欄直向清單捲動只是瀏覽，不改選取，地圖才不會跟著亂跑
+                if (isSideLayout()) return;
+                if (state.ignoreGalleryScroll) return;
+                if (!state.visibleLots.length) return;
+                if (!els.selectedLotCard.classList.contains("gallery")) return;
+                window.requestAnimationFrame(() => {
+                    if (state.ignoreGalleryScroll) return;
+                    const cards = getGalleryCards();
+                    if (!cards.length) return;
+                    const containerRect = els.selectedLotCard.getBoundingClientRect();
+                    const containerCenter = containerRect.left + containerRect.width / 2;
+                    let bestIndex = 0;
+                    let bestDelta = Number.POSITIVE_INFINITY;
+                    cards.forEach((card, idx) => {
+                        const rect = card.getBoundingClientRect();
+                        const delta = Math.abs(rect.left + rect.width / 2 - containerCenter);
+                        if (delta < bestDelta) {
+                            bestDelta = delta;
+                            bestIndex = idx;
+                        }
+                    });
+                    if (bestIndex !== state.activeLotIndex) {
+                        focusLot(bestIndex, { source: "card", scroll: false });
+                    }
+                });
+            }, { passive: true });
+
+            window.addEventListener("resize", () => {
+                if (!state.map) return;
+                window.requestAnimationFrame(() => state.map.invalidateSize());
+            });
+
+            // 手機轉向：地圖寬度改變，重新框一次目前選的停車場
+            SIDE_LAYOUT_QUERY.addEventListener("change", () => {
+                if (!state.map) return;
+                window.requestAnimationFrame(() => {
+                    state.map.invalidateSize();
+                    const lot = state.visibleLots[state.activeLotIndex];
+                    if (lot) {
+                        applyMapViewForSelection(lot, { source: "card" });
+                        scrollGalleryToIndex(state.activeLotIndex);
+                    }
+                });
+            });
+        }
+
+        setVehicleMode("car");
+        initMap();
+        bindEvents();
+        refreshVisibleLots();
+        if (!HAS_CACHE) refreshParkingCache();
+    </script>
+</body>
+</html>

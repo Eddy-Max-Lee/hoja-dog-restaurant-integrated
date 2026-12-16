@@ -1,0 +1,20 @@
+[
+  {
+    "case_id": "ig_reel_ramen",
+    "shop_name": "麒麟創作拉麵坊",
+    "address": "台北市中山區中山北路一段140巷25號1樓",
+    "summary": "靜岡抹茶與分子化的柚子元素完美融合的抹茶拉麵非常特別，值得一試。",
+    "dishes": "抹茶拉麵",
+    "url": "https://www.instagram.com/reel/C7svtefPrPd/",
+    "kind": "reel"
+  },
+  {
+    "case_id": "ig_post_cafe",
+    "shop_name": "好貳咖啡x熊空茶作",
+    "address": "桃園市中壢區元化路155號",
+    "summary": "創意麵食、蛋餅與可可流心厚吐司各有特色。",
+    "dishes": "銷魂椒香皮蛋麵、維力炸醬麵蛋餅、可可流心奶酥厚吐司",
+    "url": "https://www.instagram.com/p/C3SA9RAL-a9/",
+    "kind": "post"
+  }
+]

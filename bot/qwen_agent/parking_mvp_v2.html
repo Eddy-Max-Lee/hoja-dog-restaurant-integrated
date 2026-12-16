@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>餐廳附近停車場 MVP v2</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a2a;
+      --card-2: #1a2336;
+      --text: #eaf0ff;
+      --muted: #a8b3cf;
+      --line: #2b3753;
+      --accent: #5aa9ff;
+      --accent-2: #75d1b1;
+      --warning: #f8c76a;
+      --danger: #ff7a7a;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    a { color: inherit; }
+
+    .page { max-width: 1280px; margin: 0 auto; padding: 20px; }
+    .hero {
+      background: linear-gradient(135deg, #11192b 0%, #0f1424 100%);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .title { margin: 0 0 8px; font-size: 30px; font-weight: 800; }
+    .subtitle { margin: 0; color: var(--muted); line-height: 1.7; }
+    .grid { display: grid; grid-template-columns: 430px minmax(0,1fr); gap: 16px; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+    .panel-inner { padding: 18px; }
+    .section-title { margin: 0 0 12px; font-size: 18px; font-weight: 800; }
+    .subtle { color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .kv { display: grid; grid-template-columns: 76px 1fr; gap: 8px 12px; font-size: 14px; margin-bottom: 16px; }
+    .k { color: var(--muted); }
+    .v { word-break: break-word; }
+    .btn-row, .chip-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    button, .btn-link, input, select {
+      font: inherit;
+      color: var(--text);
+    }
+    button, .btn-link {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--card-2);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+    button:hover, .btn-link:hover { transform: translateY(-1px); border-color: var(--accent); background: #202b42; }
+    button.primary { background: linear-gradient(135deg, #2274ff 0%, #4098ff 100%); border-color: #4f9aff; }
+    button.warn { border-color: #8a6c2e; background: #2a2415; }
+    button:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+    .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seg-btn.active { border-color: var(--accent); background: #1e3159; }
+    .seg-btn[data-mode="all"].active { border-color: var(--accent-2); background: #17352d; }
+    .seg-btn[data-mode="moto"].active { border-color: var(--warning); background: #352a15; }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; color: var(--muted); }
+    input, select {
+      width: 100%;
+      background: #0d1322;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    input::placeholder { color: #67728f; }
+
+    #status { font-size: 13px; min-height: 20px; color: var(--muted); }
+    #parkingList { display: flex; flex-direction: column; gap: 10px; max-height: 860px; overflow: auto; padding-right: 4px; }
+    .lot { border: 1px solid var(--line); background: #10182a; border-radius: 14px; padding: 12px; }
+    .lot-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; margin-bottom: 6px; }
+    .lot-name { font-size: 15px; font-weight: 800; line-height: 1.4; }
+    .lot-distance { font-size: 13px; color: var(--accent-2); font-weight: 800; white-space: nowrap; }
+    .lot-meta { color: var(--muted); font-size: 13px; line-height: 1.7; margin-bottom: 10px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      background: #121d31;
+    }
+    .badge.ok { color: #c6ffeb; border-color: #2d745e; background: #133228; }
+    .badge.warn { color: #ffe7b4; border-color: #8a6c2e; background: #332812; }
+    .badge.info { color: #d6e6ff; border-color: #436ea8; background: #162744; }
+    .lot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .divider { height: 1px; background: var(--line); margin: 14px 0; }
+    .note { font-size: 12px; color: var(--muted); line-height: 1.8; }
+    .mini { font-size: 12px; color: var(--muted); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    #map { width: 100%; height: 980px; background: #0d1322; }
+
+    @media (max-width: 1040px) {
+      .grid { grid-template-columns: 1fr; }
+      #map { height: 560px; }
+      #parkingList { max-height: none; }
+      .field-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1 class="title">餐廳附近停車場 MVP v2</h1>
+      <p class="subtitle">
+        單檔 HTML。以固定餐廳座標為中心，支援 <strong>汽車 / 機車 / 全部</strong> 切換；資料主來源為 OpenStreetMap + Overpass，
+        可選配 TDX 做交叉驗證與即時車位補充。<br>
+        <span class="mini">請用 <span class="code">http://localhost</span> 或你的 web server 開啟，不要直接用 <span class="code">file://</span>。</span>
+      </p>
+    </section>
+
+    <div class="grid">
+      <aside class="panel">
+        <div class="panel-inner stack">
+          <section>
+            <h2 class="section-title">餐廳資訊</h2>
+            <div class="kv">
+              <div class="k">店名</div><div class="v" id="restaurantName"></div>
+              <div class="k">地址</div><div class="v" id="restaurantAddress"></div>
+              <div class="k">經緯度</div><div class="v" id="restaurantCoord"></div>
+              <div class="k">縣市</div><div class="v" id="restaurantCity"></div>
+            </div>
+            <div class="btn-row">
+              <button class="primary" id="reloadBtn">重新搜尋</button>
+              <a class="btn-link" id="osmBtn" target="_blank" rel="noopener noreferrer">OSM 看餐廳</a>
+              <button id="parkinglotBtn">嘗試開停車大聲公</button>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="section-title">查詢條件</h2>
+            <div class="field-grid">
+              <div class="field">
+                <label>搜尋半徑（公尺）</label>
+                <input id="radiusInput" type="number" min="100" max="2000" step="100" value="500">
+              </div>
+              <div class="field">
+                <label>TDX 縣市代碼</label>
+                <select id="tdxCityInput">
+                  <option value="Taipei">Taipei</option>
+                  <option value="NewTaipei">NewTaipei</option>
+                  <option value="Taoyuan">Taoyuan</option>
+                  <option value="Taichung">Taichung</option>
+                  <option value="Tainan">Tainan</option>
+                  <option value="Kaohsiung">Kaohsiung</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-top:10px;">
+              <label>車種模式</label>
+              <div class="seg" id="vehicleSeg">
+                <button class="seg-btn" data-mode="car">汽車</button>
+                <button class="seg-btn" data-mode="moto">機車</button>
+                <button class="seg-btn" data-mode="all">全部</button>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="section-title">TDX 交叉驗證（選配）</h2>
+            <p class="subtle">
+              這一版為了單檔 HTML，直接在瀏覽器端取 TDX token。<strong>只適合本機測試，不適合正式上線</strong>；正式版應由後端代理，避免把 Client Secret 放到前端。
+            </p>
+            <div class="field-grid">
+              <div class="field">
+                <label>TDX Client ID</label>
+                <input id="tdxClientId" placeholder="可留空，留空就只跑 OSM">
+              </div>
+              <div class="field">
+                <label>TDX Client Secret</label>
+                <input id="tdxClientSecret" type="password" placeholder="可留空">
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button class="warn" id="tdxSaveBtn">儲存 / 啟用 TDX</button>
+              <button id="tdxClearBtn">清空 TDX 設定</button>
+            </div>
+            <div class="mini">若 TDX 有停車場靜態資料與即時剩餘位，卡片上會顯示「TDX 已驗證」與即時位數。</div>
+          </section>
+
+          <div id="status">準備中…</div>
+          <div id="parkingList"></div>
+
+          <div class="note">
+            資料來源邏輯：<br>
+            1. OSM / Overpass 抓附近 <span class="code">amenity=parking</span> 與 <span class="code">amenity=motorcycle_parking</span>。<br>
+            2. 若填入 TDX 金鑰，會再抓同縣市的停車場靜態與即時資料，嘗試用名稱 + 距離做比對。<br>
+            3. 「即時車位」只會在 TDX 有對應資料時顯示；沒有就留空。<br>
+          </div>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <div id="map"></div>
+      </section>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    const RESTAURANT = {
+      name: '阜杭豆漿',
+      address: '台北市中正區忠孝東路一段108號2樓',
+      cityLabel: 'Taipei / 臺北市',
+      tdxCity: 'Taipei',
+      lat: 25.044046,
+      lng: 121.524631,
+    };
+
+    const state = {
+      map: null,
+      restaurantMarker: null,
+      radiusCircle: null,
+      parkingLayer: null,
+      mergedLots: [],
+      vehicleMode: 'car',
+      tdxEnabled: false,
+      tdxToken: null,
+      tdxTokenExpireAt: 0,
+      tdxStaticLots: [],
+      tdxAvailMap: new Map(),
+    };
+
+    const els = {
+      restaurantName: document.getElementById('restaurantName'),
+      restaurantAddress: document.getElementById('restaurantAddress'),
+      restaurantCoord: document.getElementById('restaurantCoord'),
+      restaurantCity: document.getElementById('restaurantCity'),
+      osmBtn: document.getElementById('osmBtn'),
+      reloadBtn: document.getElementById('reloadBtn'),
+      parkinglotBtn: document.getElementById('parkinglotBtn'),
+      radiusInput: document.getElementById('radiusInput'),
+      tdxCityInput: document.getElementById('tdxCityInput'),
+      tdxClientId: document.getElementById('tdxClientId'),
+      tdxClientSecret: document.getElementById('tdxClientSecret'),
+      tdxSaveBtn: document.getElementById('tdxSaveBtn'),
+      tdxClearBtn: document.getElementById('tdxClearBtn'),
+      vehicleSeg: document.getElementById('vehicleSeg'),
+      status: document.getElementById('status'),
+      parkingList: document.getElementById('parkingList'),
+    };
+
+    const OVERPASS_ENDPOINTS = [
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://lz4.overpass-api.de/api/interpreter',
+      'https://overpass-api.de/api/interpreter',
+    ];
+
+    const STORAGE_KEY = 'parking-mvp-v2-tdx';
+
+    function setStatus(message, type = 'normal') {
+      els.status.textContent = message;
+      els.status.style.color = type === 'error' ? 'var(--danger)' : type === 'warn' ? 'var(--warning)' : 'var(--muted)';
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+      if (!Number.isFinite(meters)) return '-';
+      if (meters < 1000) return `${Math.round(meters)} m`;
+      return `${(meters / 1000).toFixed(2)} km`;
+    }
+
+    function formatWalkTime(meters) {
+      if (!Number.isFinite(meters)) return '-';
+      return `步行約 ${Math.max(1, Math.round(meters / 80))} 分鐘`;
+    }
+
+    function normalizeName(name = '') {
+      return String(name)
+        .toLowerCase()
+        .replace(/[\s\-－_()（）【】\[\]．.,，。:：]/g, '')
+        .replace(/台北市|臺北市|taipei|newtaipei|停車場|停車|地下|平面|立體|機車|汽車|park|parking|carpark/g, '');
+    }
+
+    function badge(text, cls = '') {
+      return `<span class="badge ${cls}">${escapeHtml(text)}</span>`;
+    }
+
+    function initStaticInfo() {
+      els.restaurantName.textContent = RESTAURANT.name;
+      els.restaurantAddress.textContent = RESTAURANT.address;
+      els.restaurantCoord.textContent = `${RESTAURANT.lat}, ${RESTAURANT.lng}`;
+      els.restaurantCity.textContent = RESTAURANT.cityLabel;
+      els.tdxCityInput.value = RESTAURANT.tdxCity;
+      els.osmBtn.href = `https://www.openstreetmap.org/?mlat=${RESTAURANT.lat}&mlon=${RESTAURANT.lng}#map=18/${RESTAURANT.lat}/${RESTAURANT.lng}`;
+    }
+
+    function initMap() {
+      state.map = L.map('map', { zoomControl: true }).setView([RESTAURANT.lat, RESTAURANT.lng], 17);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 20,
+        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      }).addTo(state.map);
+      state.parkingLayer = L.layerGroup().addTo(state.map);
+      state.restaurantMarker = L.marker([RESTAURANT.lat, RESTAURANT.lng]).addTo(state.map);
+      state.restaurantMarker.bindPopup(`
+        <div style="line-height:1.7;min-width:220px;">
+          <strong>${escapeHtml(RESTAURANT.name)}</strong><br>
+          ${escapeHtml(RESTAURANT.address)}<br>
+          座標：${RESTAURANT.lat}, ${RESTAURANT.lng}
+        </div>
+      `).openPopup();
+      state.radiusCircle = L.circle([RESTAURANT.lat, RESTAURANT.lng], {
+        radius: Number(els.radiusInput.value) || 500,
+        color: '#5aa9ff',
+        weight: 1,
+        fillColor: '#5aa9ff',
+        fillOpacity: 0.08,
+      }).addTo(state.map);
+    }
+
+    function setVehicleMode(mode) {
+      state.vehicleMode = mode;
+      [...els.vehicleSeg.querySelectorAll('.seg-btn')].forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+    }
+
+    function loadSavedTdxConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        els.tdxClientId.value = saved.clientId || '';
+        els.tdxClientSecret.value = saved.clientSecret || '';
+        if (saved.city) els.tdxCityInput.value = saved.city;
+        state.tdxEnabled = Boolean(saved.clientId && saved.clientSecret);
+      } catch (e) {
+        console.warn('loadSavedTdxConfig failed', e);
+      }
+    }
+
+    function saveTdxConfig() {
+      const clientId = els.tdxClientId.value.trim();
+      const clientSecret = els.tdxClientSecret.value.trim();
+      const city = els.tdxCityInput.value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ clientId, clientSecret, city }));
+      state.tdxEnabled = Boolean(clientId && clientSecret);
+      state.tdxToken = null;
+      state.tdxTokenExpireAt = 0;
+      state.tdxStaticLots = [];
+      state.tdxAvailMap = new Map();
+      setStatus(state.tdxEnabled ? '已儲存 TDX 設定，下一次搜尋會啟用交叉驗證。' : 'TDX 設定已清空，將只使用 OSM。', state.tdxEnabled ? 'normal' : 'warn');
+    }
+
+    function clearTdxConfig() {
+      els.tdxClientId.value = '';
+      els.tdxClientSecret.value = '';
+      localStorage.removeItem(STORAGE_KEY);
+      state.tdxEnabled = false;
+      state.tdxToken = null;
+      state.tdxTokenExpireAt = 0;
+      state.tdxStaticLots = [];
+      state.tdxAvailMap = new Map();
+      setStatus('已清空 TDX 設定，將只使用 OSM。', 'warn');
+    }
+
+    function buildOsmQuery(radius, mode) {
+      const base = [];
+      if (mode === 'car' || mode === 'all') {
+        base.push(`node["amenity"="parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`way["amenity"="parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`relation["amenity"="parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+      }
+      if (mode === 'moto' || mode === 'all') {
+        base.push(`node["amenity"="motorcycle_parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`way["amenity"="motorcycle_parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`relation["amenity"="motorcycle_parking"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`node["amenity"="parking"]["motorcycle"="yes"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`way["amenity"="parking"]["motorcycle"="yes"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`node["amenity"="parking"]["capacity:motorcycle"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+        base.push(`way["amenity"="parking"]["capacity:motorcycle"](around:${radius},${RESTAURANT.lat},${RESTAURANT.lng});`);
+      }
+      return `
+        [out:json][timeout:12];
+        (
+          ${base.join('\n')}
+        );
+        out center tags;
+      `;
+    }
+
+    async function fetchOverpassJson(query) {
+      let lastError = null;
+      for (const endpoint of OVERPASS_ENDPOINTS) {
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: query,
+          });
+          if (!response.ok) throw new Error(`${endpoint} -> HTTP ${response.status}`);
+          return await response.json();
+        } catch (error) {
+          lastError = error;
+          console.warn('Overpass failed', endpoint, error);
+        }
+      }
+      throw lastError || new Error('Overpass failed');
+    }
+
+    function normalizeOsmElement(element) {
+      const tags = element.tags || {};
+      let lat, lng;
+      if (element.type === 'node') {
+        lat = element.lat; lng = element.lon;
+      } else if (element.center) {
+        lat = element.center.lat; lng = element.center.lon;
+      } else {
+        return null;
+      }
+      const name = tags.name || tags['name:zh'] || tags.operator || '未命名停車點';
+      const distance = haversineMeters(RESTAURANT.lat, RESTAURANT.lng, lat, lng);
+      const isMoto = tags.amenity === 'motorcycle_parking' || tags.motorcycle === 'yes' || !!tags['capacity:motorcycle'];
+      const vehicleKinds = isMoto ? ['moto'] : ['car'];
+      if ((tags.motorcycle === 'yes' || tags['capacity:motorcycle']) && !vehicleKinds.includes('moto')) vehicleKinds.push('moto');
+      return {
+        id: `osm-${element.type}-${element.id}`,
+        source: 'osm',
+        name,
+        lat,
+        lng,
+        distance,
+        tags,
+        vehicleKinds,
+        verifiedByTdx: false,
+        liveSpacesText: '',
+      };
+    }
+
+    function flattenRecords(input) {
+      if (Array.isArray(input)) return input;
+      if (!input || typeof input !== 'object') return [];
+      for (const value of Object.values(input)) {
+        if (Array.isArray(value)) return value;
+      }
+      return [];
+    }
+
+    async function getTdxToken() {
+      const clientId = els.tdxClientId.value.trim();
+      const clientSecret = els.tdxClientSecret.value.trim();
+      if (!clientId || !clientSecret) throw new Error('缺少 TDX Client ID / Secret');
+      const now = Date.now();
+      if (state.tdxToken && now < state.tdxTokenExpireAt - 60_000) return state.tdxToken;
+
+      const body = new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: clientId,
+        client_secret: clientSecret,
+      });
+      const response = await fetch('https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      if (!response.ok) throw new Error(`TDX token 失敗：HTTP ${response.status}`);
+      const data = await response.json();
+      state.tdxToken = data.access_token;
+      state.tdxTokenExpireAt = Date.now() + ((data.expires_in || 3600) * 1000);
+      return state.tdxToken;
+    }
+
+    function readCoordFromTdx(obj) {
+      const paths = [
+        ['Position', 'PositionLat'], ['Position', 'PositionLon'],
+        ['ParkingPosition', 'PositionLat'], ['ParkingPosition', 'PositionLon'],
+      ];
+      let lat = null, lng = null;
+      for (const [p1, p2] of paths) {
+        const value = obj?.[p1]?.[p2];
+        if (value == null) continue;
+        if (p2.toLowerCase().includes('lat')) lat = Number(value);
+        if (p2.toLowerCase().includes('lon')) lng = Number(value);
+      }
+      if ((!lat || !lng) && obj?.Geometry) {
+        const m = String(obj.Geometry).match(/POINT\s*\(([-\d.]+)\s+([-\d.]+)\)/i);
+        if (m) {
+          lng = Number(m[1]);
+          lat = Number(m[2]);
+        }
+      }
+      return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    }
+
+    function firstNonEmpty(...values) {
+      return values.find(v => v != null && String(v).trim() !== '');
+    }
+
+    function textDump(obj) {
+      if (!obj || typeof obj !== 'object') return '';
+      return JSON.stringify(obj).toLowerCase();
+    }
+
+    function guessTdxVehicleKinds(staticLot, avail) {
+      const bag = `${textDump(staticLot)} ${textDump(avail)}`;
+      const hasMoto = /motorcycle|機車/.test(bag);
+      const hasCar = /car|小型車|汽車|大型車|小客車|小客/.test(bag) || !hasMoto;
+      if (hasMoto && hasCar) return ['car', 'moto'];
+      if (hasMoto) return ['moto'];
+      return ['car'];
+    }
+
+    function extractAvailabilitySummary(avail) {
+      if (!avail || typeof avail !== 'object') return '';
+      const pieces = [];
+      const text = JSON.stringify(avail);
+
+      const candidates = [];
+      function walk(node, path = []) {
+        if (node == null) return;
+        if (Array.isArray(node)) {
+          node.forEach((v, i) => walk(v, path.concat(String(i))));
+          return;
+        }
+        if (typeof node === 'object') {
+          for (const [k, v] of Object.entries(node)) walk(v, path.concat(k));
+          return;
+        }
+        if (typeof node === 'number' || (typeof node === 'string' && /^\d+$/.test(node))) {
+          candidates.push({ path: path.join('.').toLowerCase(), value: Number(node) });
+        }
+      }
+      walk(avail);
+
+      function pick(regexes) {
+        return candidates.find(c => regexes.some(r => r.test(c.path)))?.value;
+      }
+
+      const carAvail = pick([/car.*available/, /available.*car/, /availablespacescars/, /smallcar.*available/, /carspacesavailable/]);
+      const motoAvail = pick([/motorcycle.*available/, /available.*motorcycle/, /availablespacesmotorcycles/, /moto.*available/]);
+      const totalAvail = pick([/^availablespaces$/, /\.availablespaces$/, /total.*available/, /availablecount/]);
+      const carCap = pick([/capacity.*car/, /car.*capacity/, /total.*car/, /car.*spaces/]);
+      const motoCap = pick([/capacity.*motorcycle/, /motorcycle.*capacity/, /motorcycle.*spaces/, /capacity:motorcycle/]);
+
+      if (Number.isFinite(carAvail)) pieces.push(`汽車即時：${carAvail}${Number.isFinite(carCap) ? ` / ${carCap}` : ''}`);
+      if (Number.isFinite(motoAvail)) pieces.push(`機車即時：${motoAvail}${Number.isFinite(motoCap) ? ` / ${motoCap}` : ''}`);
+      if (!pieces.length && Number.isFinite(totalAvail)) pieces.push(`即時剩餘：${totalAvail}`);
+      if (!pieces.length && /live|occup|available/i.test(text)) pieces.push('有即時欄位，但格式未完全識別');
+      return pieces.join('｜');
+    }
+
+    function normalizeTdxStaticLot(raw) {
+      const coord = readCoordFromTdx(raw);
+      if (!coord) return null;
+      const name = firstNonEmpty(raw?.ParkingName?.Zh_tw, raw?.ParkingName?.Zh_tw, raw?.ParkingName, raw?.CarParkName, raw?.Name, raw?.name, raw?.ParkingID, '未命名TDX停車場');
+      const distance = haversineMeters(RESTAURANT.lat, RESTAURANT.lng, coord.lat, coord.lng);
+      return {
+        id: `tdx-static-${firstNonEmpty(raw.ParkingID, raw.CarParkID, raw.Id, name)}`,
+        parkingId: firstNonEmpty(raw.ParkingID, raw.CarParkID, raw.Id, name),
+        source: 'tdx',
+        name,
+        lat: coord.lat,
+        lng: coord.lng,
+        distance,
+        raw,
+      };
+    }
+
+    function normalizeTdxAvailabilityMap(records) {
+      const map = new Map();
+      for (const raw of records) {
+        const parkingId = firstNonEmpty(raw.ParkingID, raw.CarParkID, raw.Id, raw.ParkID, raw.name);
+        if (parkingId == null) continue;
+        map.set(String(parkingId), raw);
+      }
+      return map;
+    }
+
+    async function fetchTdxDataset(token) {
+      const city = els.tdxCityInput.value;
+      const headers = { Authorization: `Bearer ${token}` };
+      const staticUrl = `https://tdx.transportdata.tw/api/basic/v1/Parking/OffStreet/ParkingLot/City/${city}?$format=JSON`;
+      const availUrl = `https://tdx.transportdata.tw/api/basic/v1/Parking/OffStreet/ParkingAvailability/City/${city}?$format=JSON`;
+
+      const [staticResp, availResp] = await Promise.all([
+        fetch(staticUrl, { headers }),
+        fetch(availUrl, { headers }),
+      ]);
+
+      if (!staticResp.ok) throw new Error(`TDX 靜態資料失敗：HTTP ${staticResp.status}`);
+      const staticJson = await staticResp.json();
+      const staticLots = flattenRecords(staticJson)
+        .map(normalizeTdxStaticLot)
+        .filter(Boolean)
+        .filter(lot => lot.distance <= (Number(els.radiusInput.value) || 500) + 800);
+
+      let availMap = new Map();
+      if (availResp.ok) {
+        const availJson = await availResp.json();
+        availMap = normalizeTdxAvailabilityMap(flattenRecords(availJson));
+      }
+
+      state.tdxStaticLots = staticLots;
+      state.tdxAvailMap = availMap;
+      return { staticLots, availMap };
+    }
+
+    function bestMatchForOsm(osmLot, tdxLots) {
+      const osmNorm = normalizeName(osmLot.name);
+      let best = null;
+      for (const tdxLot of tdxLots) {
+        const dist = haversineMeters(osmLot.lat, osmLot.lng, tdxLot.lat, tdxLot.lng);
+        if (dist > 180) continue;
+        const tdxNorm = normalizeName(tdxLot.name);
+        let score = 0;
+        if (osmNorm && tdxNorm && (osmNorm.includes(tdxNorm) || tdxNorm.includes(osmNorm))) score += 4;
+        if (osmNorm && tdxNorm && osmNorm === tdxNorm) score += 6;
+        score += Math.max(0, 2 - dist / 100);
+        if (!best || score > best.score) best = { score, lot: tdxLot, dist };
+      }
+      return best && best.score >= 2 ? best : null;
+    }
+
+    function mergeOsmAndTdx(osmLots, tdxLots, availMap) {
+      const merged = [];
+      const matchedTdxIds = new Set();
+
+      for (const osmLot of osmLots) {
+        const matched = bestMatchForOsm(osmLot, tdxLots);
+        if (matched) {
+          const tdxLot = matched.lot;
+          matchedTdxIds.add(String(tdxLot.parkingId));
+          const avail = availMap.get(String(tdxLot.parkingId));
+          merged.push({
+            ...osmLot,
+            verifiedByTdx: true,
+            tdx: tdxLot,
+            tdxAvailability: avail || null,
+            liveSpacesText: extractAvailabilitySummary(avail),
+            vehicleKinds: [...new Set([...(osmLot.vehicleKinds || []), ...guessTdxVehicleKinds(tdxLot.raw, avail)])],
+          });
+        } else {
+          merged.push(osmLot);
+        }
+      }
+
+      for (const tdxLot of tdxLots) {
+        if (matchedTdxIds.has(String(tdxLot.parkingId))) continue;
+        const avail = availMap.get(String(tdxLot.parkingId));
+        merged.push({
+          id: `merged-${tdxLot.id}`,
+          source: 'tdx-only',
+          name: tdxLot.name,
+          lat: tdxLot.lat,
+          lng: tdxLot.lng,
+          distance: tdxLot.distance,
+          tags: {},
+          tdx: tdxLot,
+          tdxAvailability: avail || null,
+          verifiedByTdx: true,
+          liveSpacesText: extractAvailabilitySummary(avail),
+          vehicleKinds: guessTdxVehicleKinds(tdxLot.raw, avail),
+        });
+      }
+
+      return merged
+        .filter(lot => {
+          if (state.vehicleMode === 'all') return true;
+          return (lot.vehicleKinds || []).includes(state.vehicleMode);
+        })
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 30);
+    }
+
+    function buildPopupHtml(lot) {
+      const sourceText = lot.source === 'tdx-only' ? 'TDX' : lot.verifiedByTdx ? 'OSM + TDX' : 'OSM';
+      const live = lot.liveSpacesText ? `<br>即時位數：${escapeHtml(lot.liveSpacesText)}` : '';
+      const osmUrl = `https://www.openstreetmap.org/?mlat=${lot.lat}&mlon=${lot.lng}#map=18/${lot.lat}/${lot.lng}`;
+      return `
+        <div style="min-width:240px; line-height:1.7;">
+          <strong>${escapeHtml(lot.name)}</strong><br>
+          來源：${escapeHtml(sourceText)}<br>
+          距離餐廳：${formatDistance(lot.distance)}${live}<br>
+          <a href="${osmUrl}" target="_blank" rel="noopener noreferrer">在 OSM 查看</a>
+        </div>
+      `;
+    }
+
+    function markerStyleForLot(lot) {
+      const mode = state.vehicleMode;
+      const kinds = lot.vehicleKinds || [];
+      if (mode === 'moto' || (mode === 'all' && kinds.length === 1 && kinds[0] === 'moto')) {
+        return { color: '#f8c76a', fillColor: '#f8c76a' };
+      }
+      if (mode === 'all' && kinds.includes('moto') && kinds.includes('car')) {
+        return { color: '#b992ff', fillColor: '#b992ff' };
+      }
+      return { color: '#75d1b1', fillColor: '#75d1b1' };
+    }
+
+    function drawLots(lots) {
+      state.parkingLayer.clearLayers();
+      lots.forEach((lot, index) => {
+        const style = markerStyleForLot(lot);
+        const marker = L.circleMarker([lot.lat, lot.lng], {
+          radius: lot.verifiedByTdx ? 9 : 7,
+          weight: 2,
+          color: style.color,
+          fillColor: style.fillColor,
+          fillOpacity: 0.45,
+        }).addTo(state.parkingLayer);
+        marker.bindPopup(buildPopupHtml(lot));
+        lot._marker = marker;
+        lot._index = index;
+      });
+    }
+
+    function renderList(lots) {
+      if (!lots.length) {
+        els.parkingList.innerHTML = '<div class="lot"><div class="lot-meta">沒有查到符合條件的停車點。</div></div>';
+        return;
+      }
+      els.parkingList.innerHTML = lots.map((lot, index) => {
+        const sourceBadges = [lot.verifiedByTdx ? badge('TDX 已驗證', 'ok') : badge('OSM', 'info')];
+        if (lot.source === 'tdx-only') sourceBadges.unshift(badge('TDX only', 'warn'));
+        const kinds = lot.vehicleKinds || [];
+        if (kinds.includes('car')) sourceBadges.push(badge('汽車', 'info'));
+        if (kinds.includes('moto')) sourceBadges.push(badge('機車', 'warn'));
+        if (lot.liveSpacesText) sourceBadges.push(badge(lot.liveSpacesText, 'ok'));
+
+        const tags = lot.tags || {};
+        const parkingType = tags.parking ? `類型：${escapeHtml(tags.parking)}` : (lot.source === 'tdx-only' ? '來源：TDX 靜態資料' : '類型：未標註');
+        const access = tags.access ? `｜進出：${escapeHtml(tags.access)}` : '';
+        const fee = tags.fee ? `｜收費：${escapeHtml(tags.fee)}` : '';
+        const capMoto = tags['capacity:motorcycle'] ? `｜機車容量：${escapeHtml(tags['capacity:motorcycle'])}` : '';
+        const cap = tags.capacity ? `｜容量：${escapeHtml(tags.capacity)}` : '';
+        const osmUrl = `https://www.openstreetmap.org/?mlat=${lot.lat}&mlon=${lot.lng}#map=18/${lot.lat}/${lot.lng}`;
+        const hereUrl = `https://wego.here.com/directions/mix/${RESTAURANT.lat},${RESTAURANT.lng}/${lot.lat},${lot.lng}`;
+
+        return `
+          <div class="lot">
+            <div class="lot-head">
+              <div class="lot-name">${index + 1}. ${escapeHtml(lot.name)}</div>
+              <div class="lot-distance">${formatDistance(lot.distance)}</div>
+            </div>
+            <div class="badges">${sourceBadges.join('')}</div>
+            <div class="lot-meta">
+              ${parkingType}${access}${fee}${cap}${capMoto}<br>
+              ${formatWalkTime(lot.distance)}${lot.liveSpacesText ? `<br>即時剩餘：${escapeHtml(lot.liveSpacesText)}` : ''}
+            </div>
+            <div class="lot-actions">
+              <button onclick="focusLot(${index})">地圖定位</button>
+              <a class="btn-link" href="${osmUrl}" target="_blank" rel="noopener noreferrer">OSM 開啟</a>
+              <a class="btn-link" href="${hereUrl}" target="_blank" rel="noopener noreferrer">HERE 導航</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchNearbyOsmLots() {
+      const radius = Number(els.radiusInput.value) || 500;
+      const query = buildOsmQuery(radius, state.vehicleMode);
+      const data = await fetchOverpassJson(query);
+      const lots = (data.elements || [])
+        .map(normalizeOsmElement)
+        .filter(Boolean)
+        .sort((a, b) => a.distance - b.distance);
+      const dedup = [];
+      const seen = new Set();
+      for (const lot of lots) {
+        const key = `${Math.round(lot.lat * 10000)}_${Math.round(lot.lng * 10000)}_${normalizeName(lot.name)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        dedup.push(lot);
+      }
+      return dedup;
+    }
+
+    async function refreshAll() {
+      const radius = Number(els.radiusInput.value) || 500;
+      els.reloadBtn.disabled = true;
+      state.radiusCircle.setRadius(radius);
+      setStatus(`搜尋中：${state.vehicleMode === 'car' ? '汽車' : state.vehicleMode === 'moto' ? '機車' : '全部'}，半徑 ${radius} 公尺…`);
+
+      try {
+        const osmLots = await fetchNearbyOsmLots();
+        let merged = osmLots;
+        let tdxMessage = '未啟用 TDX';
+
+        if (state.tdxEnabled) {
+          try {
+            const token = await getTdxToken();
+            const { staticLots, availMap } = await fetchTdxDataset(token);
+            merged = mergeOsmAndTdx(osmLots, staticLots, availMap);
+            tdxMessage = `TDX 靜態 ${staticLots.length} 筆，成功交叉驗證`;
+          } catch (tdxError) {
+            console.error('TDX failed', tdxError);
+            merged = osmLots;
+            tdxMessage = `TDX 失敗：${tdxError.message}`;
+          }
+        }
+
+        state.mergedLots = merged;
+        drawLots(merged);
+        renderList(merged);
+        setStatus(`找到 ${merged.length} 筆結果。${tdxMessage}${merged[0] ? `；最近 ${formatDistance(merged[0].distance)}` : ''}`, tdxMessage.startsWith('TDX 失敗') ? 'warn' : 'normal');
+      } catch (error) {
+        console.error(error);
+        setStatus(`查詢失敗：${error.message}`, 'error');
+        els.parkingList.innerHTML = '<div class="lot"><div class="lot-meta">查詢失敗，請改用 localhost 啟動，並稍後重試。</div></div>';
+        state.parkingLayer.clearLayers();
+      } finally {
+        els.reloadBtn.disabled = false;
+      }
+    }
+
+    function openParkingLotApp() {
+      const { lat, lng, name } = RESTAURANT;
+      const maybeScheme = `parkinglotapp://search?lat=${lat}&lng=${lng}&name=${encodeURIComponent(name)}`;
+      const fallback = 'https://parkinglotapp.com/';
+      const start = Date.now();
+      window.location.href = maybeScheme;
+      setTimeout(() => {
+        if (Date.now() - start < 2300) window.location.href = fallback;
+      }, 1500);
+    }
+
+    window.focusLot = function(index) {
+      const lot = state.mergedLots[index];
+      if (!lot) return;
+      state.map.setView([lot.lat, lot.lng], 18, { animate: true });
+      if (lot._marker) lot._marker.openPopup();
+    };
+
+    function bindEvents() {
+      els.reloadBtn.addEventListener('click', refreshAll);
+      els.parkinglotBtn.addEventListener('click', openParkingLotApp);
+      els.radiusInput.addEventListener('change', refreshAll);
+      els.tdxCityInput.addEventListener('change', saveTdxConfig);
+      els.tdxSaveBtn.addEventListener('click', () => { saveTdxConfig(); refreshAll(); });
+      els.tdxClearBtn.addEventListener('click', () => { clearTdxConfig(); refreshAll(); });
+      els.vehicleSeg.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        setVehicleMode(btn.dataset.mode);
+        refreshAll();
+      });
+    }
+
+    initStaticInfo();
+    initMap();
+    loadSavedTdxConfig();
+    setVehicleMode('car');
+    bindEvents();
+    refreshAll();
+  </script>
+</body>
+</html>

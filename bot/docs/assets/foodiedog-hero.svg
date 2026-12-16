@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="520" viewBox="0 0 1280 520" role="img" aria-labelledby="title desc">
+  <title id="title">貪吃狗 Hoja</title>
+  <desc id="desc">把想吃的，變成找得到的。奶油色背景上的小狗、美食收藏卡與地圖插畫；此圖為產品概念示意。</desc>
+  <defs>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#e7daca"/></pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#543d28" flood-opacity=".1"/></filter>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#fffaf1"/><stop offset="1" stop-color="#f7ead8"/></linearGradient>
+  </defs>
+  <rect width="1280" height="520" rx="28" fill="url(#paper)"/>
+  <rect width="1280" height="520" rx="28" fill="url(#dots)" opacity=".55"/>
+  <circle cx="1120" cy="60" r="230" fill="#ede7d3"/>
+  <circle cx="1260" cy="510" r="200" fill="#edd1b3"/>
+  <g font-family="'Noto Sans CJK TC','Microsoft JhengHei',sans-serif">
+    <rect x="64" y="62" width="210" height="34" rx="17" fill="#e7ecdc"/>
+    <circle cx="84" cy="79" r="4" fill="#637746"/>
+    <text x="98" y="85" font-size="14" font-weight="700" letter-spacing="1.5" fill="#4d613c">YOUR FOOD MEMORY</text>
+    <text x="60" y="181" font-size="72" font-weight="900" fill="#3d3124">貪吃狗<tspan dx="18" font-size="40" font-weight="500" fill="#9a5b2e">Hoja</tspan></text>
+    <text x="64" y="257" font-size="38" font-weight="700" fill="#3d3124">把想吃的，</text>
+    <text x="64" y="310" font-size="38" font-weight="700" fill="#3d3124">變成找得到的。</text>
+    <text x="65" y="362" font-size="19" fill="#766653">LINE 美食收藏・你的食記地圖・朋友一起選餐</text>
+    <rect x="64" y="402" width="210" height="46" rx="23" fill="#557a54"/>
+    <text x="169" y="431" text-anchor="middle" font-size="18" font-weight="700" fill="#fffaf1">好吃的，先記下來。</text>
+    <text x="1216" y="485" text-anchor="end" font-size="12" fill="#8c7964">產品概念示意</text>
+  </g>
+  <g transform="translate(770 78) rotate(7 190 170)" filter="url(#shadow)">
+    <rect width="374" height="300" rx="24" fill="#fffdf8" stroke="#e4d8c8"/>
+    <rect x="18" y="18" width="338" height="264" rx="14" fill="#e8eddf"/>
+    <path d="M18 91L356 215M61 18L214 282M18 238L294 18M156 18L356 122" stroke="#fffdf8" stroke-width="18" fill="none"/>
+    <path d="M42 209C110 190 123 89 207 117S270 211 326 167" fill="none" stroke="#b78c60" stroke-width="4" stroke-dasharray="7 7"/>
+    <g transform="translate(177 88)"><path d="M0-28C-23-28-34-11-30 6C-27 21 0 45 0 45S27 21 30 6C34-11 23-28 0-28Z" fill="#a75f36"/><circle cy="0" r="11" fill="#fffaf1"/></g>
+    <g transform="translate(290 179)"><circle r="18" fill="#557a54"/><path d="M-7 0L-2 5L8-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+  </g>
+  <g transform="translate(702 282) rotate(-6 148 72)" filter="url(#shadow)">
+    <rect width="306" height="139" rx="20" fill="#fffdf8" stroke="#e4d8c8"/>
+    <rect x="16" y="18" width="88" height="103" rx="14" fill="#f3dfbf"/>
+    <ellipse cx="60" cy="76" rx="30" ry="22" fill="#fcf8ee"/>
+    <path d="M33 72Q60 104 87 72" fill="#9a5b2e"/><path d="M42 65Q53 50 60 65T79 63" fill="none" stroke="#d18e45" stroke-width="6" stroke-linecap="round"/>
+    <g font-family="'Noto Sans CJK TC','Microsoft JhengHei',sans-serif">
+      <text x="119" y="47" font-size="19" font-weight="700" fill="#3d3124">週末想吃清單</text>
+      <text x="119" y="77" font-size="14" fill="#766653">把下一餐的靈感留下來</text>
+      <rect x="119" y="92" width="105" height="26" rx="13" fill="#e7ecdc"/><text x="171" y="110" text-anchor="middle" font-size="13" fill="#557a54">已加入食記</text>
+    </g>
+  </g>
+  <g transform="translate(1095 352)">
+    <ellipse cx="0" cy="89" rx="72" ry="10" fill="#c9aa88" opacity=".25"/>
+    <ellipse cx="0" cy="53" rx="47" ry="38" fill="#f9f4e9" stroke="#5b4636" stroke-width="3"/>
+    <ellipse cx="-48" cy="-4" rx="23" ry="39" transform="rotate(18 -48 -4)" fill="#ad774d" stroke="#5b4636" stroke-width="3"/>
+    <ellipse cx="48" cy="-4" rx="23" ry="39" transform="rotate(-18 48 -4)" fill="#ad774d" stroke="#5b4636" stroke-width="3"/>
+    <rect x="-51" y="-51" width="102" height="100" rx="44" fill="#fffaf1" stroke="#5b4636" stroke-width="3"/>
+    <ellipse cx="-20" cy="-5" rx="6" ry="8" fill="#3d3124"/><ellipse cx="20" cy="-5" rx="6" ry="8" fill="#3d3124"/>
+    <circle cx="-18" cy="-8" r="2" fill="#fff"/><circle cx="22" cy="-8" r="2" fill="#fff"/>
+    <ellipse cx="0" cy="11" rx="9" ry="6" fill="#5b4636"/>
+    <path d="M0 15V22M0 22Q-10 30-16 20M0 22Q10 30 16 20" fill="none" stroke="#5b4636" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="-33" cy="13" rx="8" ry="4" fill="#e6b499" opacity=".7"/><ellipse cx="33" cy="13" rx="8" ry="4" fill="#e6b499" opacity=".7"/>
+    <path d="M-29 46L0 71L29 46" fill="#557a54"/><circle cx="0" cy="59" r="5" fill="#edd1a5"/>
+  </g>
+</svg>

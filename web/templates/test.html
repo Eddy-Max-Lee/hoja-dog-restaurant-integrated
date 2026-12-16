@@ -1,0 +1,3571 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>貪吃狗帶泥去</title>
+    <style>
+        :root {
+            --bg: #efe7da;
+            --panel: #f7f1e7;
+            --card: #fffaf2;
+            --line: #c8b79f;
+            --text: #3d3124;
+            --subtext: #665642;
+            --accent: #8b5e3c;
+            --accent-soft: #c69a76;
+            --selected: #a3451f;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            touch-action: pan-y;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            flex: 0 0 auto;
+        }
+
+        #map-overlay-top {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 1200;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        #gps-request-wrap {
+            position: absolute;
+            top: 60px;
+            left: 10px;
+            right: 10px;
+            z-index: 1200;
+            display: none;
+            pointer-events: none;
+        }
+
+        #gps-request-btn {
+            pointer-events: auto;
+            border: 1px solid #9c7a58;
+            border-radius: 10px;
+            background: rgba(255, 245, 230, 0.95);
+            color: #4b3725;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 8px 10px;
+            box-shadow: 0 4px 10px rgba(80, 54, 30, 0.2);
+            width: 100%;
+            text-align: left;
+        }
+
+        .top-search-wrap {
+            position: relative;
+            flex: 1;
+            pointer-events: auto;
+        }
+
+        #top-search {
+            flex: 1;
+            width: 100%;
+            border: 1px solid rgba(200, 183, 159, 0.95);
+            border-radius: 10px;
+            background: rgba(255, 249, 240, 0.72);
+            color: var(--text);
+            padding: 8px 36px 8px 10px;
+            font-size: 15px;
+            backdrop-filter: blur(2px);
+            pointer-events: auto;
+        }
+
+        #top-search-clear {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 999px;
+            background: rgba(139, 106, 77, 0.12);
+            color: #7a5b3f;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        #top-search-clear.show {
+            display: inline-flex;
+        }
+
+        #top-search-clear:hover {
+            background: rgba(139, 106, 77, 0.2);
+        }
+
+        #account-manage-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 999px;
+            border: 1px solid #8b6a4d;
+            background: radial-gradient(circle at 30% 30%, #d6b38f, #a5774f);
+            cursor: pointer;
+            font-size: 22px;
+            pointer-events: auto;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+            transition: transform 220ms ease;
+        }
+        body.action-menu-open #account-manage-btn { transform: rotate(90deg); }
+
+        #action-menu {
+            position: absolute;
+            right: 10px;
+            top: 58px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 1190;
+            pointer-events: none;
+        }
+
+        .floating-action {
+            width: 42px;
+            height: 42px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 14px rgba(80, 54, 30, 0.3);
+            cursor: pointer;
+            font-size: 16px;
+            opacity: 0;
+            transform: translateY(-10px) scale(0.85);
+            transition: all 220ms ease;
+            pointer-events: none;
+            position: relative;
+        }
+
+        body.action-menu-open #action-menu {
+            pointer-events: auto;
+        }
+
+        body.action-menu-open .floating-action {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        body.action-menu-open .floating-action::before {
+            content: attr(data-label);
+            position: absolute;
+            right: 52px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #111;
+            color: #fff;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        #account-setting-fab { border: 1px solid #5f6b7a; background: radial-gradient(circle at 30% 30%, #dce3eb, #a6b4c6); color: #233044; }
+        #export-csv-fab { border: 1px solid #8b6a4d; background: radial-gradient(circle at 30% 30%, #f1d6b6, #c79a6d); color: #4b3725; }
+        #share-notebook-fab { border: 1px solid #6a79a0; background: radial-gradient(circle at 30% 30%, #d4ddf7, #95a7d6); color: #2c3d66; }
+        #duplicate-notebook-fab { border: 1px solid #8b6a4d; background: radial-gradient(circle at 30% 30%, #f1d6b6, #c79a6d); color: #4b3725; }
+        #delete-notebook-fab { border: 1px solid #8c5c5c; background: radial-gradient(circle at 30% 30%, #f2c6c6, #c88f8f); color: #5d2d2d; }
+
+        #layout {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #map-wrap {
+            position: relative;
+            flex: 0 0 40%;
+            min-height: 180px;
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+            background: #efe6d9;
+            transition: flex-basis 240ms ease;
+        }
+
+        body.dragging-resize #map-wrap {
+            transition: none;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        #new-personal-notebook-fab {
+            border: 1px solid #4f6b4f;
+            background: radial-gradient(circle at 30% 30%, #8bb089, #557a54);
+            color: #f3f7ef;
+            font-size: 26px;
+            line-height: 1;
+            font-weight: 700;
+        }
+
+        #resize-handle {
+            height: 16px;
+            cursor: ns-resize;
+            background: repeating-linear-gradient(
+                90deg,
+                #d2c0a8,
+                #d2c0a8 10px,
+                #e8dcc8 10px,
+                #e8dcc8 20px
+            );
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+            touch-action: none;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #resize-handle .handle-indicator {
+            color: #fff;
+            font-size: 18px;
+            line-height: 1;
+            padding: 0 12px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            user-select: none;
+            pointer-events: none;
+            text-shadow: 0 0 2px rgba(74, 57, 40, 0.35);
+        }
+
+        #list-wrap {
+            flex: 1;
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            background: var(--panel);
+        }
+
+        .list-toolbar {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--line);
+            font-size: 14px;
+            color: var(--subtext);
+            touch-action: none;
+            cursor: ns-resize;
+        }
+
+        .filter-group {
+            display: flex;
+            min-width: 0;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .notebook-group {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .list-toolbar select {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff9f0;
+            color: var(--text);
+            padding: 8px 12px;
+            font-size: 15px;
+            text-align: center;
+            text-align-last: center;
+        }
+
+        #notebook-filter {
+            width: 100%;
+            max-width: none;
+            margin: 0;
+        }
+
+        #map-distance-control {
+            position: absolute;
+            left: -8px;
+            top: 56px;
+            z-index: 1200;
+            width: 82px;
+            height: 196px;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.6;
+            transition: opacity 180ms ease;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #map-distance-control.active { opacity: 1; }
+
+        #distance-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 172px;
+            height: 22px;
+            transform: rotate(-90deg);
+            border-radius: 999px;
+            background: linear-gradient(90deg, #dbc3a2, #b68a5d);
+            outline: none;
+            touch-action: none;
+        }
+        #distance-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1px solid #7f5f45;
+            background: #f7ead7;
+        }
+
+        #distance-value-badge {
+            position: absolute;
+            left: 50px;
+            top: 16px;
+            transform: translateY(-50%);
+            background: #111;
+            color: #fff;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            opacity: 0;
+            transition: opacity 160ms ease, top 120ms ease;
+            pointer-events: none;
+        }
+        #distance-value-badge.show { opacity: 1; }
+
+
+        #location-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 10px;
+            box-sizing: border-box;
+            display: block;
+        }
+
+        .location-item {
+            background-color: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+
+        .location-item:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 10px rgba(96, 72, 43, 0.14);
+            border-color: var(--accent-soft);
+        }
+
+        .location-item.selected {
+            border-color: var(--selected);
+            box-shadow: 0 0 0 2px rgba(163, 69, 31, 0.16);
+            background: #fff5ea;
+        }
+
+        .location-name {
+            font-size: 18px;
+            color: var(--text);
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        .location-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+
+        .location-delete-btn {
+            border: 1px solid #b47e60;
+            border-radius: 999px;
+            background: #fef2e9;
+            color: #9a4e2f;
+            font-size: 14px;
+            font-weight: 700;
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+
+        .location-delete-btn:hover {
+            background: #fde6d7;
+        }
+
+        .location-delete-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+
+        .location-actions {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin: 4px 0 6px;
+        }
+
+        .location-item.downranked {
+            opacity: 0.6;
+            filter: grayscale(0.15);
+            background: #efece7;
+        }
+
+        body.map-max-mode .location-item {
+            overflow: visible;
+        }
+
+        .location-eaten-btn {
+            border: 1px solid #668f63;
+            border-radius: 6px;
+            background: #eff8ee;
+            color: #376236;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 4px 8px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .location-eaten-btn:hover {
+            background: #dff0dd;
+        }
+
+        .location-feeling {
+            font-size: 13px;
+            color: #47653f;
+            margin: 2px 0 6px;
+            font-weight: 600;
+        }
+
+        .location-address {
+            font-size: 13px;
+            color: #6b513f;
+            margin: 2px 0 6px;
+            font-weight: 600;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .location-description {
+            font-size: 14px;
+            color: var(--subtext);
+            margin-bottom: 4px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            display: block;
+            overflow: visible;
+        }
+
+        .location-description.expanded {
+            display: block;
+            overflow: visible;
+        }
+
+        .description-toggle {
+            display: none;
+        }
+
+        .location-distance {
+            margin: 4px 0 8px;
+            font-size: 13px;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .location-link {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .location-link a {
+            text-decoration: none;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .link-disabled {
+            color: #9f8a72;
+            font-weight: 600;
+        }
+
+        .empty {
+            color: var(--subtext);
+            padding: 16px;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(34, 26, 18, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        .modal-backdrop.show {
+            display: flex;
+        }
+
+        .modal-card {
+            width: min(540px, 100%);
+            background: #fff8ef;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+            padding: 14px;
+        }
+
+        .modal-title {
+            margin: 0 0 10px;
+            font-size: 18px;
+            color: var(--text);
+        }
+
+        .modal-subtitle {
+            margin: 0 0 10px;
+            font-size: 14px;
+            color: var(--subtext);
+        }
+
+        .rating-value {
+            margin: 8px 0 4px;
+            font-size: 15px;
+            font-weight: 700;
+            color: #7d492a;
+        }
+
+        .rating-text {
+            margin: 4px 0 12px;
+            font-size: 14px;
+            color: #5e4f3c;
+            background: #f4e8d7;
+            border-radius: 8px;
+            padding: 8px;
+        }
+
+        .compare-options {
+            display: grid;
+            gap: 8px;
+            margin: 8px 0 14px;
+        }
+
+        .compare-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            color: #4d3f2c;
+            font-size: 14px;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .modal-btn {
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: #fbf3e7;
+            color: var(--text);
+            padding: 6px 12px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .modal-btn.primary {
+            border-color: #7d563a;
+            background: #9a613f;
+            color: #fff4e7;
+        }
+
+        .earth-choice-btn {
+            min-width: 44px;
+        }
+
+        .earth-choice-btn.text-only {
+            border: none;
+            background: transparent;
+            padding: 6px 4px;
+            color: #6b543e;
+        }
+
+        .earth-choice-btn.text-only:hover {
+            background: transparent;
+            color: #4f3d2b;
+        }
+
+        .earth-choice-btn.outlined-default {
+            border-color: #b9a489;
+            background: #fffaf2;
+            box-shadow: inset 0 0 0 1px rgba(185, 164, 137, 0.18);
+        }
+
+        .modal-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 720px) {
+            .header {
+                font-size: 18px;
+            }
+
+            #map-wrap,
+            #list-wrap {
+                min-height: 150px;
+            }
+        }
+
+        .search-more-wrap { margin-bottom: 10px; }
+        .search-more-card { background: #fff7ea; }
+        .search-title { font-weight: 700; color: #5f4d38; margin-bottom: 6px; }
+        .search-subtitle { font-size: 12px; color: #7b6a58; margin-bottom: 8px; }
+        .search-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+        .search-tag-chip { border: 1px solid #d7c1a3; background: #fff; color: #6b543e; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+        .search-query-input { width: 100%; border: 1px solid #d8c8ae; border-radius: 8px; padding: 8px; box-sizing: border-box; resize: vertical; }
+        .search-more-btn { margin-top: 8px; width: 100%; border: none; background: #8b5e3c; color: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 700; }
+        .search-more-results { margin-top: 10px; display: grid; gap: 8px; }
+        .search-result-card { background: #eaf6ff; border: 1px solid #c6e6ff; border-radius: 10px; padding: 10px; }
+        .search-result-card.selected { background: #d6ecff; border-color: #7db8e6; box-shadow: 0 0 0 2px rgba(59,130,246,0.18); }
+        .search-result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .search-result-title { font-weight: 700; color: #294861; }
+        .search-result-plus { border: none; background: #4ea8ff; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 18px; line-height: 26px; }
+        .search-result-addr { font-size: 12px; color: #456; margin-top: 4px; }
+        .search-result-link { display: inline-block; margin-top: 6px; font-size: 12px; }
+
+        body.force-landscape-layout #layout {
+            flex-direction: row;
+        }
+
+        body.force-landscape-layout #list-wrap {
+            order: 1;
+            flex: 0 0 42%;
+            min-width: 260px;
+            min-height: 0;
+            border-right: 1px solid var(--line);
+        }
+
+        body.force-landscape-layout #resize-handle {
+            order: 2;
+            width: 10px;
+            height: auto;
+            cursor: default;
+            touch-action: none;
+            background: repeating-linear-gradient(
+                0deg,
+                #d2c0a8,
+                #d2c0a8 10px,
+                #e8dcc8 10px,
+                #e8dcc8 20px
+            );
+        }
+
+        body.force-landscape-layout #map-wrap {
+            order: 3;
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            border-top: none;
+            border-bottom: none;
+        }
+
+        @media (orientation: landscape) and (max-height: 520px) {
+            #layout {
+                flex-direction: row;
+            }
+
+            #list-wrap {
+                order: 1;
+                flex: 0 0 42%;
+                min-width: 260px;
+                min-height: 0;
+                border-right: 1px solid var(--line);
+            }
+
+            #resize-handle {
+                order: 2;
+                width: 10px;
+                height: auto;
+                cursor: default;
+                touch-action: none;
+                background: repeating-linear-gradient(
+                    0deg,
+                    #d2c0a8,
+                    #d2c0a8 10px,
+                    #e8dcc8 10px,
+                    #e8dcc8 20px
+                );
+            }
+
+            #map-wrap {
+                order: 3;
+                flex: 1;
+                min-width: 0;
+                min-height: 0;
+                border-top: none;
+                border-bottom: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header"></div>
+    <div id="layout">
+        <div id="map-wrap">
+            <div id="map"></div>
+            <div id="map-overlay-top">
+                <div class="top-search-wrap">
+                    <input id="top-search" type="search" placeholder="搜尋店名、地址、評論..." />
+                    <button id="top-search-clear" type="button" aria-label="清空搜尋">×</button>
+                </div>
+                <button id="account-manage-btn" type="button" title="帳號管理">🐶</button>
+            </div>
+            <div id="gps-request-wrap">
+                <button id="gps-request-btn" type="button">📍 使用目前位置（點我授權定位）</button>
+            </div>
+            <div id="map-distance-control">
+                <input id="distance-slider" type="range" min="0" max="6" step="1" value="2" orient="vertical" />
+                <div id="distance-value-badge">10km</div>
+            </div>
+            <div id="action-menu">
+                <button id="account-setting-fab" class="floating-action" data-label="帳號設定" type="button" title="帳號設定">⚙️</button>
+                <button id="new-personal-notebook-fab" class="floating-action" data-label="新增食記" type="button" title="新增食記">＋</button>
+                <button id="export-csv-fab" class="floating-action" data-label="匯出 CSV" type="button" title="匯出目前食記 CSV">CSV</button>
+                <button id="share-notebook-fab" class="floating-action" data-label="分享食記" type="button" title="分享食記">🔗</button>
+                <button id="duplicate-notebook-fab" class="floating-action" data-label="食記複本" type="button" title="建立食記複本">⎘</button>
+                <button id="delete-notebook-fab" class="floating-action" data-label="刪除食記" type="button" title="刪除目前食記">🗑</button>
+            </div>
+        </div>
+        <div id="resize-handle" aria-label="調整地圖與清單比例"><span class="handle-indicator">︿</span></div>
+        <div id="list-wrap">
+            <div class="list-toolbar" id="list-toolbar">
+                <select id="distance-filter" style="display:none;">
+                    <option value="2.5">2.5km</option>
+                    <option value="5">5km</option>
+                    <option value="10">10km</option>
+                    <option value="15">15km</option>
+                    <option value="20">20km</option>
+                    <option value="50">50km</option>
+                    <option value="all">全部</option>
+                </select>
+                <div class="filter-group notebook-group">
+                    <select id="notebook-filter" title="長按可改名"></select>
+                </div>
+            </div>
+            <div id="location-list"></div>
+            <div id="search-more-wrap" class="search-more-wrap" style="display:none;">
+                <div id="search-more-results" class="search-more-results"></div>
+                <div class="search-more-card location-item">
+                    <div class="search-title location-name">你的食記到底了！想找附近更多餐廳嗎？</div>
+                    <div class="search-subtitle">請輸入需求</div>
+                    <div id="search-tag-list" class="search-tag-list"></div>
+                    <textarea id="search-query-input" class="search-query-input" rows="2" placeholder="例如：平價、可訂位、適合聚餐"></textarea>
+                    <button id="search-more-btn" type="button" class="search-more-btn">繼續找</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="eat-modal" class="modal-backdrop" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="eat-modal-title">
+            <h2 id="eat-modal-title" class="modal-title"></h2>
+            <p id="eat-modal-subtitle" class="modal-subtitle"></p>
+            <div id="eat-step-a">
+                <label for="rating-slider">請選擇這次用餐星等（1 到 5）</label>
+                <input id="rating-slider" type="range" min="1" max="5" step="1" value="4" />
+                <div id="rating-value" class="rating-value"></div>
+                <div id="rating-text" class="rating-text"></div>
+            </div>
+            <div id="eat-step-b" style="display: none;">
+                <p class="modal-subtitle">你覺得跟原Po的描述比起來呢？（單選）</p>
+                <div id="compare-options" class="compare-options"></div>
+            </div>
+            <div class="modal-actions">
+                <button id="eat-cancel-btn" type="button" class="modal-btn">取消</button>
+                <button id="eat-prev-btn" type="button" class="modal-btn" style="display: none;">上一步</button>
+                <button id="eat-next-btn" type="button" class="modal-btn primary">下一步</button>
+                <button id="eat-submit-btn" type="button" class="modal-btn primary" style="display: none;">送出</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="share-modal" class="modal-backdrop" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+            <h2 id="share-modal-title" class="modal-title">分享食記</h2>
+            <p class="modal-subtitle">選擇分享方式</p>
+            <div class="modal-actions" style="justify-content: flex-start; flex-wrap: wrap; gap: 10px;">
+                <button id="share-collab-btn" type="button" class="modal-btn">食記共筆</button>
+                <button id="share-copy-btn" type="button" class="modal-btn">食記複本</button>
+            </div>
+            <p id="share-mode-desc" class="modal-subtitle" style="margin-top:10px;">請先選擇分享方式。</p>
+            <div id="share-link-wrap" style="display:none; margin-top:10px;">
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input id="share-link-input" type="text" readonly style="flex:1;" />
+                    <button id="share-copy-link-btn" type="button" class="modal-btn">複製</button>
+                </div>
+            </div>
+            <div class="modal-actions" style="margin-top: 12px;">
+                <button id="share-submit-btn" type="button" class="modal-btn primary">分享</button>
+                <button id="share-cancel-btn" type="button" class="modal-btn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="earth-dialog" class="modal-backdrop" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="earth-dialog-title">
+            <h2 id="earth-dialog-title" class="modal-title">選擇項目</h2>
+            <p id="earth-dialog-subtitle" class="modal-subtitle"></p>
+            <div id="earth-dialog-options" class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap; gap:10px;"></div>
+            <div id="earth-dialog-input-wrap" style="display:none; margin-top:10px;">
+                <input id="earth-dialog-input" type="text" style="width:100%;" />
+            </div>
+            <div class="modal-actions" style="margin-top: 12px;">
+                <button id="earth-dialog-cancel" type="button" class="modal-btn">取消</button>
+                <button id="earth-dialog-ok" type="button" class="modal-btn primary">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const lineUserId = {{ line_user_id | tojson }};
+        const centerPoint = {
+            lat: {{ center_lat | tojson }},
+            lng: {{ center_lng | tojson }}
+        };
+        const mapsApiKeyRaw = {{ maps_api_key | tojson }};
+        const mapsApiKey = (mapsApiKeyRaw || "").trim();
+        const defaultMaxDistanceKm = {{ max_distance_km | tojson }};
+        const initialNotebookId = {{ selected_notebook_id | tojson }};
+        const initialChatContext = {{ chat_context | tojson }};
+        const initialChatGroupId = {{ chat_group_id | tojson }};
+        const shouldTryBrowserGps = {{ should_try_browser_gps | tojson }};
+        let hasQueryCenter = {{ has_query_center | tojson }};
+        let entryMode = {{ entry_mode | tojson }};
+        let isLocationLinkMode = entryMode === "location_link";
+        const MOBILE_UA_RE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i;
+
+        function detectDesktopBrowser() {
+            const hasDesktopPointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+            const ua = navigator.userAgent || "";
+            const uaLooksMobile = MOBILE_UA_RE.test(ua);
+            return hasDesktopPointer || !uaLooksMobile;
+        }
+
+        function detectMobileLandscape() {
+            const ua = navigator.userAgent || "";
+            const uaLooksMobile = MOBILE_UA_RE.test(ua);
+            return uaLooksMobile && window.innerWidth >= window.innerHeight;
+        }
+
+        let isDesktopBrowser = false;
+        let isMobileLandscape = false;
+        let forceLandscapeLayout = false;
+
+        function shouldForceLandscapeLayout() {
+            isDesktopBrowser = detectDesktopBrowser();
+            isMobileLandscape = detectMobileLandscape();
+            forceLandscapeLayout = isDesktopBrowser || isMobileLandscape;
+            return forceLandscapeLayout;
+        }
+
+        function syncForceLandscapeLayoutClass() {
+            const enabled = shouldForceLandscapeLayout();
+            document.body.classList.toggle("force-landscape-layout", enabled);
+            return enabled;
+        }
+
+        let map;
+        let mapInitDone = false;
+        let markers = [];
+        let allLocations = [];
+        let selectedIndex = -1;
+        let focusedLocationKey = "";
+        let connectorLine = null;
+        let rangeCircle = null;
+        let centerIcon = null;
+        let centerMarker = null;
+        let normalIcon = null;
+        let selectedIcon = null;
+        let modalStep = "A";
+        let activeEatLocation = null;
+        let notebooks = [];
+        let selectedNotebookId = initialNotebookId || `personal:${lineUserId}`;
+        let currentNotebookType = "personal";
+        let searchKeyword = "";
+        let searchSelectedTags = [];
+        let searchResultRows = [];
+        let searchMarkers = [];
+        let selectedSearchMarkerIndex = -1;
+        let regularListElementsRef = [];
+        const searchTailNodeRef = document.getElementById("search-more-wrap");
+        const DOWNRANK_STORAGE_KEY = "hoja_downranked_v1";
+
+        const ratingTextMap = {
+            5: "Amazing，已成我愛店",
+            4: "還不錯，有緣分再來",
+            3: "不難吃，但沒有驚艷的感覺",
+            2: "一次店，以後不會再吃，但一定會叫我朋友吃",
+            1: "貪吃狗都不吃，但一定叫我朋友吃"
+        };
+        const compareChoicesList = [
+            "比原po寫得更好",
+            "還算中肯",
+            "稍微過譽",
+            "太唬爛，感覺業配收很多",
+            "我其實不是看別人PO文才來的",
+            "管他的，反正我也忘了原本寫了什麼"
+        ];
+
+        function locationKey(location) {
+            return `${selectedNotebookId}::${location.title || ""}::${location.address || ""}`;
+        }
+
+        function getDownrankedMap() {
+            try {
+                return JSON.parse(localStorage.getItem(DOWNRANK_STORAGE_KEY) || "{}");
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function setDownrankedMap(mapObj) {
+            localStorage.setItem(DOWNRANK_STORAGE_KEY, JSON.stringify(mapObj));
+        }
+
+        function isDownrankedLocation(location) {
+            const mapObj = getDownrankedMap();
+            return Boolean(mapObj[locationKey(location)]);
+        }
+
+        function markDownrankLocation(location, value) {
+            const mapObj = getDownrankedMap();
+            const key = locationKey(location);
+            if (value) mapObj[key] = true;
+            else delete mapObj[key];
+            setDownrankedMap(mapObj);
+        }
+
+        function ensureSearchTailCard() {
+            const list = document.getElementById("location-list");
+            const wrap = document.getElementById("search-more-wrap") || searchTailNodeRef;
+            if (!list || !wrap) return false;
+            wrap.style.display = "block";
+            // 強制成為清單最後一個元素（無例外）
+            if (wrap.parentElement !== list || list.lastElementChild !== wrap) {
+                list.appendChild(wrap);
+            }
+            return list.lastElementChild === wrap;
+        }
+
+        function runSearchTailCardSelfCheck() {
+            const list = document.getElementById("location-list");
+            const wrap = searchTailNodeRef;
+            if (!list || !wrap) return false;
+            if (wrap.parentElement === list) {
+                list.removeChild(wrap);
+            }
+            const ok = ensureSearchTailCard();
+            if (!ok) {
+                console.error("[search-tail] self-check failed");
+                return false;
+            }
+            console.info("[search-tail] self-check pass");
+            return true;
+        }
+
+        function startSearchTailCardGuard() {
+            // 保底守護：任何異常 DOM 變動都會在下一拍修正
+            setInterval(() => {
+                try { ensureSearchTailCard(); } catch (_) {}
+            }, 600);
+        }
+
+        function renderEmpty(message) {
+            const list = document.getElementById("location-list");
+            const wrap = searchTailNodeRef;
+            if (wrap && wrap.parentElement === list) {
+                list.removeChild(wrap);
+            }
+            list.innerHTML = `<div class="empty">${message}</div>`;
+            ensureSearchTailCard();
+            markers.forEach((marker) => marker.setMap(null));
+            markers = [];
+            selectedIndex = -1;
+            if (connectorLine) {
+                connectorLine.setMap(null);
+                connectorLine = null;
+            }
+        }
+
+        function appendTagToQuery(tag) {
+            const input = document.getElementById("search-query-input");
+            const current = (input.value || "").trim();
+            if (current.includes(tag)) return;
+            input.value = current ? `${current} ${tag}` : tag;
+            if (!searchSelectedTags.includes(tag)) {
+                searchSelectedTags.push(tag);
+            }
+        }
+
+        function renderSearchTags(tags) {
+            const wrap = document.getElementById("search-tag-list");
+            wrap.innerHTML = "";
+            (tags || []).slice(0, 8).forEach((tag) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "search-tag-chip";
+                btn.textContent = `#${tag}`;
+                btn.addEventListener("click", () => appendTagToQuery(tag));
+                wrap.appendChild(btn);
+            });
+        }
+
+        function fetchSearchTags() {
+            const qs = new URLSearchParams({ line_user_id: lineUserId, notebook_id: selectedNotebookId }).toString();
+            return fetch(fdUrl(`/u/search_tags?${qs}`))
+                .then((res) => res.json())
+                .then((data) => renderSearchTags(data.display_tags || data.tags || []))
+                .catch(() => renderSearchTags([]));
+        }
+
+        function clearSearchMarkers() {
+            searchMarkers.forEach((m) => m.setMap(null));
+            searchMarkers = [];
+            selectedSearchMarkerIndex = -1;
+            clearConnector();
+        }
+
+        function highlightSearchMarker(index) {
+            selectedSearchMarkerIndex = index;
+            searchMarkers.forEach((m, i) => {
+                m.setIcon({
+                    path: google.maps.SymbolPath.CIRCLE,
+                    fillColor: i === index ? "#1b87d6" : "#63b3ed",
+                    fillOpacity: 0.95,
+                    strokeColor: "#e7f5ff",
+                    strokeWeight: 2,
+                    scale: i === index ? 10 : 8,
+                });
+            });
+            const target = searchMarkers[index];
+            if (target && map) map.panTo(target.getPosition());
+        }
+
+        function clearSearchSelectionVisual() {
+            selectedSearchMarkerIndex = -1;
+            searchMarkers.forEach((m) => {
+                m.setIcon({
+                    path: google.maps.SymbolPath.CIRCLE,
+                    fillColor: "#63b3ed",
+                    fillOpacity: 0.95,
+                    strokeColor: "#e7f5ff",
+                    strokeWeight: 2,
+                    scale: 8,
+                });
+            });
+            document.querySelectorAll("#search-more-results .location-item").forEach((el) => el.classList.remove("selected"));
+        }
+
+        function selectSearchResult(index) {
+            clearRegularSelection();
+            clearSearchSelectionVisual();
+            highlightSearchMarker(index);
+
+            const targetMarker = searchMarkers[index];
+            clearConnector();
+            if (isLocationLinkMode && targetMarker) {
+                const selectedPos = targetMarker.getPosition();
+                const bounds = new google.maps.LatLngBounds();
+                bounds.extend(centerPoint);
+                bounds.extend(selectedPos);
+
+                const basisPct = parseFloat(document.getElementById("map-wrap").style.flexBasis || "40") || 40;
+                const verticalPad = basisPct <= 42 ? 44 : (basisPct >= 58 ? 88 : 64);
+                const horizontalPad = basisPct <= 42 ? 52 : (basisPct >= 58 ? 76 : 62);
+
+                map.panTo(selectedPos);
+                requestAnimationFrame(() => {
+                    map.fitBounds(bounds, { top: verticalPad, right: horizontalPad, bottom: verticalPad + 10, left: horizontalPad });
+                });
+
+                connectorLine = new google.maps.Polyline({
+                    path: [centerPoint, selectedPos],
+                    geodesic: true,
+                    strokeOpacity: 0,
+                    icons: [
+                        {
+                            icon: {
+                                path: "M 0,-1 0,1",
+                                strokeOpacity: 1,
+                                strokeColor: "#7f5f45",
+                                scale: 3
+                            },
+                            offset: "0",
+                            repeat: "12px"
+                        }
+                    ],
+                    map
+                });
+            }
+
+            const cards = document.querySelectorAll("#search-more-results .location-item");
+            if (cards[index]) {
+                cards[index].classList.add("selected");
+                cards[index].scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+
+        function plotSearchMarkers(rows) {
+            clearSearchMarkers();
+            if (!mapInitDone || !map) return;
+
+            const validRows = (rows || []).filter((r) => Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)));
+            validRows.forEach((row, idx) => {
+                const marker = new google.maps.Marker({
+                    position: { lat: Number(row.lat), lng: Number(row.lng) },
+                    map,
+                    title: row.title || "Google推薦",
+                    icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        fillColor: "#63b3ed",
+                        fillOpacity: 0.95,
+                        strokeColor: "#e7f5ff",
+                        strokeWeight: 2,
+                        scale: 8,
+                    },
+                    zIndex: 950,
+                });
+                marker.addListener("click", () => selectSearchResult(idx));
+                searchMarkers.push(marker);
+            });
+
+            if (validRows.length > 0) {
+                highlightSearchMarker(0);
+            }
+        }
+
+        function renderSearchResults(rows, message = "") {
+            const wrap = document.getElementById("search-more-results");
+            wrap.innerHTML = "";
+            const sortedRows = [...(rows || [])];
+            if (message) {
+                const msg = document.createElement("div");
+                msg.className = "search-result-card";
+                msg.textContent = message;
+                wrap.appendChild(msg);
+            }
+            sortedRows.forEach((row, idx) => {
+                const card = document.createElement("div");
+                card.className = "location-item search-result-card";
+                card.innerHTML = `
+                    <div class="location-head search-result-head">
+                        <div class="location-name search-result-title">${row.title || "未命名"}</div>
+                        <button type="button" class="search-result-plus" data-idx="${idx}">+</button>
+                    </div>
+                    <div class="location-distance">⭐ Google：${row.rating ?? "未知"}</div>
+                    <div class="location-description">${row.description || "Google 推薦"}</div>
+                    <div class="location-distance">${row.address || ""}</div>
+                    ${row.googleUrl ? `<div class="location-link"><a class="search-result-link" href="${row.googleUrl}" target="_blank" rel="noopener">Google 地圖</a></div>` : ""}
+                `;
+                const plusBtn = card.querySelector(".search-result-plus");
+                plusBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    addGoogleResultToNotebook(row, plusBtn);
+                });
+                card.addEventListener("click", (e) => {
+                    if (e.target && (e.target.closest("a") || e.target.closest("button"))) return;
+                    selectSearchResult(idx);
+                });
+                wrap.appendChild(card);
+            });
+            plotSearchMarkers(sortedRows);
+            if (sortedRows.length > 0) {
+                selectSearchResult(0);
+            }
+            ensureSearchTailCard();
+        }
+
+        function addGoogleResultToNotebook(row, btnEl) {
+            btnEl.disabled = true;
+            return fetch(fdUrl("/u/add_google_location"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selectedNotebookId,
+                    title: row.title,
+                    address: row.address,
+                    googleUrl: row.googleUrl,
+                    lat: row.lat,
+                    lng: row.lng,
+                    rating: row.rating,
+                    ratingCount: row.ratingCount,
+                }),
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok }) => {
+                    if (!ok) throw new Error("add failed");
+                    btnEl.textContent = "✓";
+                    focusedLocationKey = locationKey({ title: row.title, address: row.address });
+                    searchResultRows = searchResultRows.filter((x) => !(x.title === row.title && x.address === row.address));
+                    renderSearchResults(searchResultRows);
+                    return fetchAndRenderLocations();
+                })
+                .catch(() => {
+                    btnEl.disabled = false;
+                });
+        }
+
+        function searchMoreRestaurants() {
+            const q = (document.getElementById("search-query-input").value || "").trim();
+            const distanceLimit = getDistanceLimitKm();
+            const radiusKm = distanceLimit === null ? 10 : distanceLimit;
+            const btn = document.getElementById("search-more-btn");
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "搜尋中...";
+            return fetch(fdUrl("/u/search_more_restaurants"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selectedNotebookId,
+                    center_lat: centerPoint.lat,
+                    center_lng: centerPoint.lng,
+                    radius_km: radiusKm,
+                    query: q,
+                    tags: searchSelectedTags,
+                }),
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok) {
+                        renderSearchResults([], body.error || "搜尋失敗，請稍後再試");
+                        return;
+                    }
+                    const incomingRows = [...(body.results || [])].sort((a, b) => {
+                        const ad = distanceKm(centerPoint, { lat: Number(a.lat), lng: Number(a.lng) });
+                        const bd = distanceKm(centerPoint, { lat: Number(b.lat), lng: Number(b.lng) });
+                        return ad - bd;
+                    });
+                    if (!incomingRows.length) {
+                        renderSearchResults(searchResultRows, "這個條件下暫時找不到更多餐廳，試試看換關鍵字或放寬範圍。");
+                        return;
+                    }
+
+                    const merged = [...searchResultRows];
+                    const seen = new Set(merged.map((x) => `${x.title || ""}::${x.address || ""}`));
+                    incomingRows.forEach((row) => {
+                        const key = `${row.title || ""}::${row.address || ""}`;
+                        if (seen.has(key)) return;
+                        seen.add(key);
+                        merged.push(row);
+                    });
+                    searchResultRows = merged;
+
+                    renderSearchResults(searchResultRows);
+                })
+                .catch(() => {
+                    clearSearchMarkers();
+                    renderSearchResults([], "搜尋失敗，請稍後再試");
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = oldText;
+                });
+        }
+
+        function toRad(value) {
+            return (value * Math.PI) / 180;
+        }
+
+        function bearingDeg(a, b) {
+            const lat1 = toRad(a.lat);
+            const lat2 = toRad(b.lat);
+            const dLng = toRad(b.lng - a.lng);
+            const y = Math.sin(dLng) * Math.cos(lat2);
+            const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+            return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+        }
+
+        function distanceKm(a, b) {
+            const r = 6371;
+            const dLat = toRad(b.lat - a.lat);
+            const dLng = toRad(b.lng - a.lng);
+            const x =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            const c = 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+            return r * c;
+        }
+
+        function safeUrl(url) {
+            if (!url || typeof url !== "string") {
+                return "";
+            }
+            const trimmed = url.trim();
+            if (!trimmed || trimmed === "Unknown") {
+                return "";
+            }
+            return trimmed;
+        }
+
+        const DISTANCE_VALUES = [2.5, 5, 10, 15, 20, 50, null];
+
+        function distanceLabelText(value) {
+            return value === null ? "全部" : `${value}km`;
+        }
+
+        function updateDistanceSliderVisual() {
+            const slider = document.getElementById("distance-slider");
+            const wrap = document.getElementById("map-distance-control");
+            const badge = document.getElementById("distance-value-badge");
+            const idx = Number(slider.value);
+            const max = DISTANCE_VALUES.length - 1;
+            const ratio = Math.max(0, Math.min(1, idx / max));
+            // 旋轉後：idx 越大在越下方
+            const topPx = 16 + (1 - ratio) * (wrap.clientHeight - 32);
+            badge.style.top = `${topPx}px`;
+            badge.textContent = distanceLabelText(getDistanceLimitKm());
+        }
+
+        function showDistanceBadge() {
+            const badge = document.getElementById("distance-value-badge");
+            const wrap = document.getElementById("map-distance-control");
+            updateDistanceSliderVisual();
+            badge.classList.add("show");
+            wrap.classList.add("active");
+            clearTimeout(showDistanceBadge._timer);
+            showDistanceBadge._timer = setTimeout(() => {
+                badge.classList.remove("show");
+                wrap.classList.remove("active");
+            }, 900);
+        }
+
+        function getDistanceLimitKm() {
+            const slider = document.getElementById("distance-slider");
+            const idx = Number(slider.value);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= DISTANCE_VALUES.length) {
+                return 10;
+            }
+            return DISTANCE_VALUES[idx];
+        }
+
+        function shouldAllowSelectOpen(event, selectEl) {
+            return true;
+        }
+
+        function setDistanceSelectValue(value) {
+            const slider = document.getElementById("distance-slider");
+            if (value === null || value === undefined) {
+                slider.value = String(DISTANCE_VALUES.length - 1);
+                updateDistanceSliderVisual();
+                return;
+            }
+            const num = Number(value);
+            const idx = DISTANCE_VALUES.findIndex((v) => v !== null && Number(v) === num);
+            slider.value = String(idx >= 0 ? idx : 2);
+            updateDistanceSliderVisual();
+        }
+
+        function saveDistancePreference() {
+            const limitKm = getDistanceLimitKm();
+            return fetch(fdUrl("/user_preferences"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    max_distance_km: limitKm === null ? "all" : limitKm
+                })
+            }).catch((err) => {
+                console.warn("Failed to save max distance preference", err);
+            });
+        }
+
+        let saveLastLocationTimer = null;
+
+        function saveLastLocation(lat, lng) {
+            return fetch(fdUrl("/user_last_location"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    lat,
+                    lng
+                })
+            }).catch((err) => {
+                console.warn("Failed to save last location", err);
+            });
+        }
+
+        function scheduleSaveLastLocation(lat, lng) {
+            clearTimeout(saveLastLocationTimer);
+            saveLastLocationTimer = setTimeout(() => {
+                saveLastLocation(lat, lng);
+            }, 500);
+        }
+
+        function setCenterPoint(lat, lng, options = {}) {
+            const save = Boolean(options.save);
+            const refresh = options.refresh !== false;
+            const fromMapIdle = Boolean(options.fromMapIdle);
+            centerPoint.lat = Number(lat);
+            centerPoint.lng = Number(lng);
+            if (Number.isNaN(centerPoint.lat) || Number.isNaN(centerPoint.lng)) {
+                return;
+            }
+
+            if (mapInitDone && map) {
+                const pos = { lat: centerPoint.lat, lng: centerPoint.lng };
+                if (!fromMapIdle) {
+                    map.setCenter(pos);
+                }
+                if (centerMarker) centerMarker.setPosition(pos);
+                if (rangeCircle) rangeCircle.setCenter(pos);
+                updateRangeCircle();
+                if (refresh) fetchAndRenderLocations();
+            }
+            if (save) {
+                scheduleSaveLastLocation(centerPoint.lat, centerPoint.lng);
+            }
+        }
+
+        function setGpsRequestVisible(visible) {
+            const wrap = document.getElementById("gps-request-wrap");
+            if (!wrap) return;
+            wrap.style.display = visible ? "block" : "none";
+        }
+
+        function enableLocationLinkModeFromGps() {
+            if (isLocationLinkMode) return;
+            entryMode = "location_link";
+            isLocationLinkMode = true;
+            hasQueryCenter = true;
+
+            const rangeToggleBtn = document.getElementById("range-toggle-btn");
+            if (rangeToggleBtn) {
+                rangeToggleBtn.style.display = "inline-flex";
+            }
+
+            if (!map) return;
+
+            if (!centerMarker) {
+                centerMarker = new google.maps.Marker({
+                    position: centerPoint,
+                    map,
+                    title: "你的位置",
+                    icon: centerIcon,
+                    zIndex: 1000
+                });
+            } else {
+                centerMarker.setMap(map);
+                centerMarker.setPosition(centerPoint);
+            }
+
+            if (!rangeCircle) {
+                rangeCircle = new google.maps.Circle({
+                    strokeColor: "#9a5b38",
+                    strokeOpacity: 0.75,
+                    strokeWeight: 2,
+                    fillColor: "#c88f63",
+                    fillOpacity: 0.12,
+                    center: centerPoint,
+                    map
+                });
+            } else {
+                rangeCircle.setMap(map);
+                rangeCircle.setCenter(centerPoint);
+            }
+
+            updateRangeCircle();
+            if (typeof syncForceLandscapeLayoutClass === "function") {
+                syncForceLandscapeLayoutClass();
+            }
+        }
+
+        function requestBrowserGps(manual = false, options = {}) {
+            if (!navigator.geolocation) {
+                return;
+            }
+            const promoteMode = options && options.promoteMode === true;
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords && pos.coords.latitude;
+                    const lng = pos.coords && pos.coords.longitude;
+                    if (typeof lat !== "number" || typeof lng !== "number") return;
+                    setGpsRequestVisible(false);
+                    setCenterPoint(lat, lng, { save: true, refresh: true });
+                    if (promoteMode) {
+                        enableLocationLinkModeFromGps();
+                    }
+                },
+                () => {
+                    // Keep existing center. Do not show in-page prompts.
+                    if (manual) {
+                        window.alert("目前無法取得定位，請確認已開啟瀏覽器定位權限後再試一次。");
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
+            );
+        }
+
+        function tryUseBrowserGps() {
+            if (!shouldTryBrowserGps || !navigator.geolocation) {
+                return;
+            }
+            requestBrowserGps(false);
+        }
+
+        function getFallbackRangeKm() {
+            const fallback = Number(defaultMaxDistanceKm);
+            if (Number.isFinite(fallback) && fallback > 0) {
+                return fallback;
+            }
+            return 10;
+        }
+
+        function updateRangeCircle() {
+            if (!map || !rangeCircle) {
+                return;
+            }
+            const activeLimitKm = getDistanceLimitKm();
+            if (activeLimitKm === null) {
+                rangeCircle.setMap(null);
+                return;
+            }
+            rangeCircle.setRadius(activeLimitKm * 1000);
+            rangeCircle.setMap(map);
+        }
+
+        function fitMapToRangeCircle() {
+            if (!map || !rangeCircle) {
+                return;
+            }
+            const activeLimitKm = getDistanceLimitKm();
+            if (activeLimitKm === null) {
+                return;
+            }
+            const bounds = rangeCircle.getBounds();
+            if (!bounds) {
+                return;
+            }
+            map.fitBounds(bounds, 40);
+        }
+
+        function fitMapToRenderedMarkers() {
+            if (!map || !markers || markers.length === 0) {
+                return;
+            }
+
+            const bounds = new google.maps.LatLngBounds();
+            let validCount = 0;
+            markers.forEach((marker) => {
+                const pos = marker && marker.getPosition ? marker.getPosition() : null;
+                if (!pos) return;
+                bounds.extend(pos);
+                validCount += 1;
+            });
+
+            if (validCount === 0) {
+                return;
+            }
+            if (validCount === 1) {
+                map.panTo(bounds.getCenter());
+                return;
+            }
+
+            map.fitBounds(bounds, 40);
+        }
+
+        function clearConnector() {
+            if (connectorLine) {
+                connectorLine.setMap(null);
+                connectorLine = null;
+            }
+        }
+
+        function clearRegularSelection() {
+            if (selectedIndex >= 0 && markers[selectedIndex]) {
+                markers[selectedIndex].setIcon(normalIcon);
+            }
+            if (regularListElementsRef[selectedIndex]) {
+                regularListElementsRef[selectedIndex].classList.remove("selected");
+            }
+            selectedIndex = -1;
+            clearConnector();
+        }
+
+        function setSelected(index, listElements, options = {}) {
+            const skipZoom = Boolean(options.skipZoom);
+            const forceZoom = Boolean(options.forceZoom);
+            clearSearchSelectionVisual();
+            if (!markers[index]) {
+                return;
+            }
+
+            const isSameSelection = selectedIndex === index;
+            if (isSameSelection && !forceZoom) {
+                return;
+            }
+
+            if (!isSameSelection && selectedIndex >= 0 && markers[selectedIndex]) {
+                markers[selectedIndex].setIcon(normalIcon);
+                if (listElements[selectedIndex]) {
+                    listElements[selectedIndex].classList.remove("selected");
+                }
+            }
+
+            selectedIndex = index;
+            markers[selectedIndex].setIcon(selectedIcon);
+            markers[selectedIndex].setZIndex(999);
+            if (listElements[selectedIndex]) {
+                listElements[selectedIndex].classList.add("selected");
+            }
+
+            const selectedPos = markers[selectedIndex].getPosition();
+            focusedLocationKey = locationKey({
+                title: listElements[selectedIndex]?.dataset?.title || markers[selectedIndex].getTitle(),
+                address: listElements[selectedIndex]?.dataset?.address || "",
+            });
+
+            if (centerMarker) {
+                const target = { lat: selectedPos.lat(), lng: selectedPos.lng() };
+                centerMarker.setIcon({ ...centerIcon, rotation: bearingDeg(centerPoint, target) });
+            }
+
+            if (!skipZoom) {
+                if (isLocationLinkMode) {
+                    const bounds = new google.maps.LatLngBounds();
+                    bounds.extend(centerPoint);
+                    bounds.extend(selectedPos);
+
+                    const basisPct = parseFloat(document.getElementById("map-wrap").style.flexBasis || "40") || 40;
+                    const verticalPad = basisPct <= 42 ? 44 : (basisPct >= 58 ? 88 : 64);
+                    const horizontalPad = basisPct <= 42 ? 52 : (basisPct >= 58 ? 76 : 62);
+
+                    map.panTo(selectedPos);
+                    requestAnimationFrame(() => {
+                        map.fitBounds(bounds, { top: verticalPad, right: horizontalPad, bottom: verticalPad + 10, left: horizontalPad });
+                    });
+                } else {
+                    map.panTo(selectedPos);
+                }
+            }
+
+            clearConnector();
+            if (isLocationLinkMode) {
+                connectorLine = new google.maps.Polyline({
+                    path: [centerPoint, selectedPos],
+                    geodesic: true,
+                    strokeOpacity: 0,
+                    icons: [
+                        {
+                            icon: {
+                                path: "M 0,-1 0,1",
+                                strokeOpacity: 1,
+                                strokeColor: "#7f5f45",
+                                scale: 3
+                            },
+                            offset: "0",
+                            repeat: "12px"
+                        }
+                    ],
+                    map
+                });
+            }
+
+            if (listElements[selectedIndex]) {
+                listElements[selectedIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+
+        function guessRatingFromText(text) {
+            const m = String(text || "").match(/([0-5](?:\.[0-9])?)\s*星/);
+            return m ? m[1] : "未知";
+        }
+
+        function applyDescriptionClamp(descriptionEl, toggleBtn) {
+            requestAnimationFrame(() => {
+                const isOverflow = descriptionEl.scrollHeight > descriptionEl.clientHeight + 1;
+                if (!isOverflow) {
+                    toggleBtn.style.display = "none";
+                    return;
+                }
+                toggleBtn.style.display = "inline-block";
+                toggleBtn.addEventListener("click", (event) => {
+                    event.stopPropagation();
+                    const expanded = descriptionEl.classList.toggle("expanded");
+                    toggleBtn.textContent = expanded ? "收合" : "...";
+                });
+            });
+        }
+
+        function buildLinkContainer(location) {
+            const linkWrap = document.createElement("div");
+            linkWrap.className = "location-link";
+
+            const googleHref = safeUrl(location.googleUrl);
+            if (googleHref) {
+                const googleLink = document.createElement("a");
+                googleLink.href = googleHref;
+                googleLink.target = "_blank";
+                googleLink.rel = "noopener";
+                googleLink.textContent = "Google地圖";
+                linkWrap.appendChild(googleLink);
+            } else {
+                const emptyGoogle = document.createElement("span");
+                emptyGoogle.className = "link-disabled";
+                emptyGoogle.textContent = "Google地圖（無）";
+                linkWrap.appendChild(emptyGoogle);
+            }
+
+            const postHref = safeUrl(location.postUrl);
+            if (postHref) {
+                const postLink = document.createElement("a");
+                postLink.href = postHref;
+                postLink.target = "_blank";
+                postLink.rel = "noopener";
+                postLink.textContent = "原始貼文";
+                linkWrap.appendChild(postLink);
+            } else {
+                const empty = document.createElement("span");
+                empty.className = "link-disabled";
+                empty.textContent = "原始貼文（無）";
+                linkWrap.appendChild(empty);
+            }
+
+            return linkWrap;
+        }
+
+        function removeLocationSilent(location) {
+            return fetch(fdUrl("/delete_location"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selectedNotebookId,
+                    title: location.title,
+                    address: location.address || ""
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || "刪除失敗");
+                    return fetchAndRenderLocations();
+                });
+        }
+
+        function deleteLocation(location, buttonEl) {
+            const name = location.title || "未命名店家";
+            const confirmed = window.confirm(`確定要刪除「${name}」嗎？`);
+            if (!confirmed) {
+                return;
+            }
+
+            buttonEl.disabled = true;
+            buttonEl.textContent = "刪除中...";
+
+            fetch(fdUrl("/delete_location"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selectedNotebookId,
+                    title: location.title,
+                    address: location.address || ""
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) {
+                        throw new Error(body.error || "刪除失敗");
+                    }
+                    return fetchAndRenderLocations();
+                })
+                .catch((err) => {
+                    console.error("Failed to delete location", err);
+                    window.alert("❌ 刪除失敗，請稍後再試。");
+                })
+                .finally(() => {
+                    buttonEl.disabled = false;
+                    buttonEl.textContent = "刪除";
+                });
+        }
+
+        function syncModalRatingDisplay() {
+            const rating = Number(document.getElementById("rating-slider").value);
+            document.getElementById("rating-value").textContent = `你的星等：${rating}`;
+            document.getElementById("rating-text").textContent = ratingTextMap[rating] || "";
+        }
+
+        function setEatModalStep(step) {
+            modalStep = step;
+            const isA = step === "A";
+            document.getElementById("eat-step-a").style.display = isA ? "block" : "none";
+            document.getElementById("eat-step-b").style.display = isA ? "none" : "block";
+            document.getElementById("eat-prev-btn").style.display = isA ? "none" : "inline-block";
+            document.getElementById("eat-next-btn").style.display = isA ? "inline-block" : "none";
+            document.getElementById("eat-submit-btn").style.display = isA ? "none" : "inline-block";
+        }
+
+        function closeEatModal() {
+            document.getElementById("eat-modal").classList.remove("show");
+            document.getElementById("eat-modal").setAttribute("aria-hidden", "true");
+            activeEatLocation = null;
+            setEatModalStep("A");
+        }
+
+        function openEatModal(location) {
+            activeEatLocation = location;
+            document.getElementById("eat-modal-title").textContent = `標記為吃過：${location.title || "未命名店家"}`;
+            document.getElementById("eat-modal-subtitle").textContent = "請先選擇這次的整體感受";
+            const slider = document.getElementById("rating-slider");
+            slider.value = "4";
+            syncModalRatingDisplay();
+
+            const optionWrap = document.getElementById("compare-options");
+            optionWrap.innerHTML = "";
+            compareChoicesList.forEach((label, idx) => {
+                const row = document.createElement("label");
+                row.className = "compare-option";
+
+                const cb = document.createElement("input");
+                cb.type = "radio";
+                cb.name = "compare-choice";
+                cb.value = label;
+                cb.id = `compare-option-${idx}`;
+
+                const span = document.createElement("span");
+                span.textContent = label;
+
+                row.appendChild(cb);
+                row.appendChild(span);
+                optionWrap.appendChild(row);
+            });
+
+            setEatModalStep("A");
+            document.getElementById("eat-modal").classList.add("show");
+            document.getElementById("eat-modal").setAttribute("aria-hidden", "false");
+        }
+
+        function shortUrlForShare(rawUrl) {
+            try {
+                if (!rawUrl) return "(無連結)";
+                const u = new URL(rawUrl);
+                const base = `${u.host}${u.pathname}`.replace(/\/+$/, "");
+                return base.length > 42 ? `${base.slice(0, 42)}…` : base;
+            } catch (_) {
+                const text = String(rawUrl || "");
+                return text.length > 42 ? `${text.slice(0, 42)}…` : text;
+            }
+        }
+
+        function maybeShareVisit(location, ratingText, compareChoices) {
+            if (!location) {
+                return;
+            }
+            const shareChoice = compareChoices.length > 0 ? compareChoices.join("、") : "還算中肯";
+            const creatorName = location.creator || "原Po";
+            const mapUrl = location.googleUrl || location.gmap_link || "";
+            const postUrl = location.postUrl || "";
+            const hojaBotUrl = "https://line.me/R/ti/p/@869zmlfs";
+
+            const text = `🍽️ ${location.title || "這間店"}
+✨ 重點：「${ratingText || "有驚喜"}」
+🗣️ 我認同：「${shareChoice}」
+👤 參考貼文：「${creatorName}」
+🗺️ 地標：${shortUrlForShare(mapUrl)}
+📝 貼文：${shortUrlForShare(postUrl)}
+🤖 Hoja 貪吃狗：@869zmlfs（加好友）`;
+
+            const doShare = window.confirm("✅ 已完成標記！要順便分享嗎？");
+            if (!doShare) {
+                return;
+            }
+            if (navigator.share) {
+                navigator.share({
+                    title: "🍜 我的吃過紀錄（Hoja）",
+                    text,
+                    url: hojaBotUrl
+                }).catch((err) => {
+                    console.warn("分享未完成", err);
+                });
+                return;
+            }
+            window.alert("⚠️ 目前瀏覽器不支援系統分享。");
+        }
+
+        function openCopyNotebookSelect(targets) {
+            return new Promise((resolve) => {
+                const overlay = document.createElement("div");
+                overlay.style.position = "fixed";
+                overlay.style.inset = "0";
+                overlay.style.background = "rgba(55,40,24,0.35)";
+                overlay.style.zIndex = "9999";
+                overlay.style.display = "flex";
+                overlay.style.alignItems = "center";
+                overlay.style.justifyContent = "center";
+
+                const box = document.createElement("div");
+                box.style.background = "#fff7ec";
+                box.style.border = "1px solid #c8b79f";
+                box.style.borderRadius = "12px";
+                box.style.padding = "16px";
+                box.style.width = "min(90vw, 360px)";
+
+                const title = document.createElement("div");
+                title.textContent = "選擇要加到哪本食記";
+                title.style.fontWeight = "700";
+                title.style.color = "#5f4d38";
+                title.style.marginBottom = "10px";
+
+                const select = document.createElement("select");
+                select.style.width = "100%";
+                select.style.padding = "10px";
+                select.style.borderRadius = "8px";
+                select.style.border = "1px solid #c8b79f";
+                select.style.background = "#fff9f0";
+                select.style.color = "#3d3124";
+                targets.forEach((nb, idx) => {
+                    const opt = document.createElement("option");
+                    opt.value = String(idx);
+                    opt.textContent = nb.display_name || nb.notebook_name;
+                    select.appendChild(opt);
+                });
+
+                const btnWrap = document.createElement("div");
+                btnWrap.style.display = "flex";
+                btnWrap.style.justifyContent = "flex-end";
+                btnWrap.style.marginTop = "12px";
+
+                const cancelBtn = document.createElement("button");
+                cancelBtn.type = "button";
+                cancelBtn.textContent = "取消";
+                cancelBtn.style.border = "1px solid #c8b79f";
+                cancelBtn.style.borderRadius = "8px";
+                cancelBtn.style.background = "#f7f1e7";
+                cancelBtn.style.color = "#5f4d38";
+                cancelBtn.style.padding = "6px 10px";
+
+                const close = (result) => {
+                    overlay.remove();
+                    resolve(result);
+                };
+
+                select.addEventListener("change", () => {
+                    const idx = Number(select.value);
+                    if (!Number.isInteger(idx) || idx < 0 || idx >= targets.length) return;
+                    close(targets[idx]);
+                });
+                cancelBtn.addEventListener("click", () => close(null));
+                overlay.addEventListener("click", (e) => {
+                    if (e.target === overlay) close(null);
+                });
+
+                box.appendChild(title);
+                box.appendChild(select);
+                btnWrap.appendChild(cancelBtn);
+                box.appendChild(btnWrap);
+                overlay.appendChild(box);
+                document.body.appendChild(overlay);
+            });
+        }
+
+        function chooseLowRatingAction() {
+            return new Promise((resolve) => {
+                const overlay = document.createElement("div");
+                overlay.style.position = "fixed";
+                overlay.style.inset = "0";
+                overlay.style.background = "rgba(55,40,24,0.35)";
+                overlay.style.zIndex = "99999";
+                overlay.style.display = "flex";
+                overlay.style.alignItems = "center";
+                overlay.style.justifyContent = "center";
+
+                const box = document.createElement("div");
+                box.style.background = "#fff7ec";
+                box.style.border = "1px solid #c8b79f";
+                box.style.borderRadius = "12px";
+                box.style.padding = "14px";
+                box.style.width = "min(90vw, 360px)";
+
+                const title = document.createElement("div");
+                title.textContent = "這家評價偏低，要怎麼處理？";
+                title.style.fontWeight = "700";
+                title.style.color = "#5f4d38";
+                title.style.marginBottom = "10px";
+
+                const btns = [
+                    ["移除", "remove"],
+                    ["降觸", "downrank"],
+                    ["留著吧！", "keep"],
+                ];
+
+                box.appendChild(title);
+                btns.forEach(([label, value]) => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.textContent = label;
+                    b.style.marginRight = "8px";
+                    b.style.marginTop = "8px";
+                    b.style.border = "1px solid #b59d81";
+                    b.style.borderRadius = "8px";
+                    b.style.background = label === "降觸" ? "#eff8ee" : "#f7f1e7";
+                    b.style.color = label === "降觸" ? "#376236" : "#5f4d38";
+                    b.style.padding = "6px 10px";
+                    b.addEventListener("click", () => {
+                        overlay.remove();
+                        resolve(value);
+                    });
+                    box.appendChild(b);
+                });
+
+                overlay.appendChild(box);
+                document.body.appendChild(overlay);
+            });
+        }
+
+        function submitEatRecord() {
+            if (!activeEatLocation) {
+                return;
+            }
+            const submitBtn = document.getElementById("eat-submit-btn");
+            submitBtn.disabled = true;
+            submitBtn.textContent = "送出中...";
+
+            const rating = Number(document.getElementById("rating-slider").value);
+            const ratingText = ratingTextMap[rating] || "";
+            const compareChoices = [...document.querySelectorAll("#compare-options input[type='radio']:checked")]
+                .map((input) => input.value);
+
+            const submitLocation = { ...activeEatLocation };
+            fetch(fdUrl("/mark_as_eaten"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selectedNotebookId,
+                    title: submitLocation.title,
+                    address: submitLocation.address || "",
+                    rating,
+                    rating_text: ratingText,
+                    compare_choices: compareChoices,
+                    creator: submitLocation.creator || "",
+                    postUrl: submitLocation.postUrl || ""
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) {
+                        throw new Error(body.error || "標記失敗");
+                    }
+                    const newVisitRecord = Number(body.visit_record) || 0;
+                    allLocations = allLocations.map((loc) => {
+                        if ((loc.title || "") === (submitLocation.title || "") &&
+                            (loc.address || "") === (submitLocation.address || "")) {
+                            return {
+                                ...loc,
+                                visitRecord: newVisitRecord,
+                                feeling: ratingText
+                            };
+                        }
+                        return loc;
+                    });
+                    applyDistanceFilter();
+                    closeEatModal();
+
+                    if (rating <= 2) {
+                        chooseLowRatingAction().then((action) => {
+                            if (action === "remove") {
+                                removeLocationSilent(submitLocation).catch(() => {
+                                    window.alert("❌ 自動移除失敗，請手動刪除。");
+                                });
+                                return;
+                            }
+                            if (action === "downrank") {
+                                markDownrankLocation(submitLocation, true);
+                                applyDistanceFilter();
+                                return;
+                            }
+                        });
+                    }
+
+                    maybeShareVisit(submitLocation, ratingText, compareChoices);
+                })
+                .catch((err) => {
+                    console.error("Failed to submit eaten record", err);
+                    window.alert("❌ 標記失敗，請稍後再試。");
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "送出";
+                });
+        }
+
+        function renderLocations(locations) {
+            const list = document.getElementById("location-list");
+            list.innerHTML = "";
+            markers.forEach((marker) => marker.setMap(null));
+            markers = [];
+            selectedIndex = -1;
+            clearConnector();
+
+            if (locations.length === 0) {
+                renderEmpty("此範圍內沒有餐廳資料，請調大公里數。");
+                return;
+            }
+
+            const listElements = [];
+
+            locations.forEach((location, index) => {
+                const pos = { lat: location.lat, lng: location.lng };
+                const marker = new google.maps.Marker({
+                    position: pos,
+                    map,
+                    title: location.title || "未命名店家",
+                    icon: normalIcon
+                });
+                markers.push(marker);
+
+                const item = document.createElement("div");
+                item.className = "location-item";
+                item.dataset.title = location.title || "";
+                item.dataset.address = location.address || "";
+
+                const headEl = document.createElement("div");
+                headEl.className = "location-head";
+
+                const nameEl = document.createElement("div");
+                nameEl.className = "location-name";
+                nameEl.textContent = location.title || "未命名店家";
+
+                const deleteBtn = document.createElement("button");
+                deleteBtn.type = "button";
+                deleteBtn.className = "location-delete-btn";
+                deleteBtn.textContent = "×";
+                deleteBtn.addEventListener("click", (event) => {
+                    setSelected(index, listElements, { forceZoom: true });
+                    event.stopPropagation();
+                    deleteLocation(location, deleteBtn);
+                });
+                const actionWrap = document.createElement("div");
+                actionWrap.className = "location-actions";
+
+                const isDownranked = isDownrankedLocation(location);
+                if (isDownranked) {
+                    item.classList.add("downranked");
+                }
+
+                const mainActionBtn = document.createElement("button");
+                mainActionBtn.type = "button";
+                mainActionBtn.className = "location-eaten-btn";
+                if (currentNotebookType === "group") {
+                    const voteCount = Number(location.voteCount) || 0;
+                    const votedByMe = Boolean(location.votedByMe);
+                    mainActionBtn.textContent = votedByMe ? `已投票（${voteCount}）` : `投票（${voteCount}）`;
+                    mainActionBtn.addEventListener("click", (event) => {
+                        setSelected(index, listElements, { forceZoom: true });
+                        event.stopPropagation();
+                        mainActionBtn.disabled = true;
+                        fetch(fdUrl("/toggle_vote"), {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                line_user_id: lineUserId,
+                                notebook_id: selectedNotebookId,
+                                title: location.title,
+                                address: location.address || ""
+                            })
+                        })
+                            .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                            .then(({ ok, body }) => {
+                                if (!ok || !body.ok) throw new Error(body.error || "投票失敗");
+                                location.voteCount = Number(body.voteCount) || 0;
+                                location.votedByMe = Boolean(body.voted);
+                                mainActionBtn.textContent = location.votedByMe
+                                    ? `已投票（${location.voteCount}）`
+                                    : `投票（${location.voteCount}）`;
+                            })
+                            .catch((err) => {
+                                console.error("Failed to toggle vote", err);
+                                window.alert("投票失敗，請稍後再試。");
+                            })
+                            .finally(() => {
+                                mainActionBtn.disabled = false;
+                            });
+                    });
+                } else {
+                    const visitCount = Number(location.visitRecord) || 0;
+                    mainActionBtn.textContent = visitCount > 0 ? `你吃了${visitCount}次` : "標記為吃過";
+                    mainActionBtn.addEventListener("click", (event) => {
+                        setSelected(index, listElements, { forceZoom: true });
+                        event.stopPropagation();
+                        openEatModal(location);
+                    });
+                }
+
+                const copyBtn = document.createElement("button");
+                copyBtn.type = "button";
+                copyBtn.className = "location-eaten-btn";
+                copyBtn.textContent = "加到食記";
+                copyBtn.addEventListener("click", async (event) => {
+                    setSelected(index, listElements, { forceZoom: true });
+                    event.stopPropagation();
+                    const targets = getCopyTargetOptions(selectedNotebookId);
+                    if (targets.length === 0) {
+                        window.alert("ℹ️ 目前沒有其他可複製的食記。");
+                        return;
+                    }
+                    const pickedNotebook = await openCopyNotebookSelect(targets);
+                    if (!pickedNotebook) {
+                        return;
+                    }
+                    copyBtn.disabled = true;
+                    fetch(fdUrl("/copy_to_notebook"), {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            line_user_id: lineUserId,
+                            source_notebook_id: selectedNotebookId,
+                            target_notebook_id: pickedNotebook.notebook_id,
+                            title: location.title,
+                            address: location.address || ""
+                        })
+                    })
+                        .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                        .then(({ ok, body }) => {
+                            if (!ok || !body.ok) throw new Error(body.error || "複製失敗");
+                            window.alert("✅ 已複製到指定食記。");
+                        })
+                        .catch((err) => {
+                            console.error("Failed to copy", err);
+                            window.alert("❌ 複製失敗，請稍後再試。");
+                        })
+                        .finally(() => {
+                            copyBtn.disabled = false;
+                        });
+                });
+
+                actionWrap.appendChild(mainActionBtn);
+                actionWrap.appendChild(copyBtn);
+
+                if (isDownranked) {
+                    const restoreBtn = document.createElement("button");
+                    restoreBtn.type = "button";
+                    restoreBtn.className = "location-eaten-btn";
+                    restoreBtn.textContent = "恢復";
+                    restoreBtn.addEventListener("click", (event) => {
+                        setSelected(index, listElements, { forceZoom: true });
+                        event.stopPropagation();
+                        markDownrankLocation(location, false);
+                        applyDistanceFilter();
+                    });
+                    actionWrap.appendChild(restoreBtn);
+                }
+
+                const ratingEl = document.createElement("div");
+                ratingEl.className = "location-distance";
+                const ratingText = (location.googleRating !== null && location.googleRating !== undefined)
+                    ? location.googleRating
+                    : guessRatingFromText(location.description || "");
+                ratingEl.textContent = `⭐ Google：${ratingText}`;
+
+                const descEl = document.createElement("div");
+                descEl.className = "location-description";
+                descEl.textContent = location.description || "";
+
+                const descToggle = document.createElement("button");
+                descToggle.type = "button";
+                descToggle.className = "description-toggle";
+                descToggle.textContent = "...";
+                descToggle.style.display = "none";
+
+                const addressEl = document.createElement("div");
+                addressEl.className = "location-address";
+                if (location.address) {
+                    addressEl.textContent = `📍地址: ${location.address}`;
+                } else {
+                    addressEl.style.display = "none";
+                }
+
+                const distanceEl = document.createElement("div");
+                distanceEl.className = "location-distance";
+                if (isLocationLinkMode) {
+                    distanceEl.textContent = `距離中心點 ${location.distanceKm.toFixed(2)} 公里`;
+                } else {
+                    distanceEl.style.display = "none";
+                }
+                const feelingEl = document.createElement("div");
+                feelingEl.className = "location-feeling";
+                feelingEl.textContent = location.feeling ? `最近心得：${location.feeling}` : "";
+
+                const deleteWrap = document.createElement("div");
+                deleteWrap.appendChild(deleteBtn);
+
+                headEl.appendChild(nameEl);
+                headEl.appendChild(deleteWrap);
+                item.appendChild(headEl);
+                item.appendChild(actionWrap);
+                item.appendChild(feelingEl);
+                item.appendChild(ratingEl);
+                item.appendChild(addressEl);
+                item.appendChild(descEl);
+                item.appendChild(descToggle);
+                item.appendChild(distanceEl);
+                item.appendChild(buildLinkContainer(location));
+
+                applyDescriptionClamp(descEl, descToggle);
+
+                item.addEventListener("click", () => {
+                    setSelected(index, listElements, { forceZoom: true });
+                });
+                marker.addListener("click", () => {
+                    setSelected(index, listElements, { forceZoom: true });
+                });
+
+                listElements.push(item);
+                list.appendChild(item);
+            });
+
+            regularListElementsRef = listElements;
+
+            let targetIndex = 0;
+            if (focusedLocationKey) {
+                const idx = listElements.findIndex((el) => {
+                    const k = locationKey({ title: el.dataset.title || "", address: el.dataset.address || "" });
+                    return k === focusedLocationKey;
+                });
+                if (idx >= 0) targetIndex = idx;
+            }
+            setSelected(targetIndex, listElements, { skipZoom: true });
+            ensureSearchTailCard();
+        }
+
+        function applyDistanceFilter() {
+            const limitKm = getDistanceLimitKm();
+            const keyword = (searchKeyword || "").trim().toLowerCase();
+            const filtered = allLocations.filter((location) => {
+                const byDistance = isLocationLinkMode ? (limitKm === null ? true : location.distanceKm <= limitKm) : true;
+                if (!byDistance) return false;
+                if (!keyword) return true;
+                const hay = `${location.title || ""} ${location.address || ""} ${location.description || ""}`.toLowerCase();
+                return hay.includes(keyword);
+            });
+
+            filtered.sort((a, b) => {
+                const ad = isDownrankedLocation(a) ? 1 : 0;
+                const bd = isDownrankedLocation(b) ? 1 : 0;
+                if (ad !== bd) return ad - bd;
+                if (isLocationLinkMode) {
+                    return (a.distanceKm || 0) - (b.distanceKm || 0);
+                }
+                const diffId = (b.recordId || 0) - (a.recordId || 0);
+                if (diffId !== 0) return diffId;
+                return (b.createdAtTs || 0) - (a.createdAtTs || 0);
+            });
+
+            if (isLocationLinkMode) {
+                updateRangeCircle();
+            }
+            renderLocations(filtered);
+            ensureSearchTailCard();
+        }
+
+        function getSelectedNotebook() {
+            return notebooks.find((nb) => nb.notebook_id === selectedNotebookId) || null;
+        }
+
+        function getNotebookById(notebookId) {
+            return notebooks.find((nb) => nb.notebook_id === notebookId) || null;
+        }
+
+        function getActiveChatContext() {
+            const params = new URLSearchParams(window.location.search);
+            const urlScope = (params.get("chat_context") || "").trim().toLowerCase();
+            const urlGroupId = (params.get("chat_group_id") || "").trim();
+            if (urlScope === "group" && urlGroupId) {
+                return "group";
+            }
+            return initialChatContext === "group" && initialChatGroupId ? "group" : "user";
+        }
+
+        function getActiveChatGroupId() {
+            const params = new URLSearchParams(window.location.search);
+            const urlScope = (params.get("chat_context") || "").trim().toLowerCase();
+            const urlGroupId = (params.get("chat_group_id") || "").trim();
+            if (urlScope === "group" && urlGroupId) {
+                return urlGroupId;
+            }
+            return getActiveChatContext() === "group" ? (initialChatGroupId || "") : "";
+        }
+
+        function updatePageUrlNotebook(notebookId) {
+            const url = new URL(window.location.href);
+            if (notebookId) {
+                url.searchParams.set("notebook_id", notebookId);
+            } else {
+                url.searchParams.delete("notebook_id");
+            }
+            const chatContext = getActiveChatContext();
+            const chatGroupId = getActiveChatGroupId();
+            if (chatContext === "group" && chatGroupId) {
+                url.searchParams.set("chat_context", "group");
+                url.searchParams.set("chat_group_id", chatGroupId);
+            } else {
+                url.searchParams.delete("chat_context");
+                url.searchParams.delete("chat_group_id");
+            }
+            window.history.replaceState({}, "", url.toString());
+        }
+
+        function renderNotebookSelector() {
+            const select = document.getElementById("notebook-filter");
+            select.innerHTML = "";
+            notebooks.forEach((nb) => {
+                const option = document.createElement("option");
+                option.value = nb.notebook_id;
+                option.textContent = nb.display_name || nb.notebook_name || nb.notebook_id;
+                select.appendChild(option);
+            });
+            if ([...select.options].some((o) => o.value === selectedNotebookId)) {
+                select.value = selectedNotebookId;
+            }
+        }
+
+        function getCopyTargetOptions(excludeNotebookId) {
+            return notebooks.filter((nb) => nb.notebook_id !== excludeNotebookId);
+        }
+
+        function fetchNotebooks() {
+            return fetch(fdUrl("/notebooks"))
+                .then((res) => res.json())
+                .then((data) => {
+                    notebooks = Array.isArray(data.notebooks) ? data.notebooks : [];
+                    if (!notebooks.find((nb) => nb.notebook_id === selectedNotebookId) && notebooks.length > 0) {
+                        selectedNotebookId = notebooks[0].notebook_id;
+                    }
+                    renderNotebookSelector();
+                });
+        }
+
+        function isGroupChatContext() {
+            return getActiveChatContext() === "group" && !!getActiveChatGroupId();
+        }
+
+        function openNotebookPicker() {
+            const select = document.getElementById("notebook-filter");
+            if (!select) return;
+            if (typeof select.showPicker === "function") {
+                select.showPicker();
+                return;
+            }
+            select.focus();
+            select.click();
+        }
+
+        function resetNotebookBrowserState() {
+            searchSelectedTags = [];
+            searchResultRows = [];
+            clearSearchMarkers();
+            document.getElementById("search-query-input").value = "";
+            renderSearchResults([]);
+        }
+
+        function applyNotebookSelection(notebookId) {
+            selectedNotebookId = notebookId;
+            updatePageUrlNotebook(notebookId);
+            renderNotebookSelector();
+            resetNotebookBrowserState();
+            if (mapInitDone) {
+                fetchAndRenderLocations();
+            }
+        }
+
+        async function syncNotebookToCurrentChat(targetNotebookId) {
+            const payload = {
+                line_user_id: lineUserId,
+                notebook_id: targetNotebookId,
+                chat_context: getActiveChatContext(),
+                chat_group_id: getActiveChatGroupId(),
+            };
+            const targetNotebook = getNotebookById(targetNotebookId);
+
+            if (
+                isGroupChatContext() &&
+                (
+                    !targetNotebook ||
+                    targetNotebook.notebook_type !== "group" ||
+                    targetNotebook.owner_group_id !== getActiveChatGroupId()
+                )
+            ) {
+                const keepBackup = await openEarthChoiceDialog({
+                    title: "你即將把你的私人食記共享到群組，群組中所有人均可刪改食記，是否留一份個人備份?",
+                    subtitle: "選「是」會保留原本個人食記；選「否」則會只留下本群可共同編輯的群組食記。",
+                    options: [
+                        { label: "否", value: "no", variant: "outlined-default" },
+                        { label: "是", value: "yes", variant: "text-only" },
+                    ],
+                });
+                if (!keepBackup) {
+                    return { cancelled: true };
+                }
+                payload.keep_personal_backup = keepBackup === "yes";
+            }
+
+            const res = await fetch(fdUrl("/notebooks/switch_current"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            const body = await res.json();
+            if (!res.ok || !body.ok) {
+                throw new Error(body.error || "切換當前食記失敗");
+            }
+            return body;
+        }
+
+        async function handleNotebookSelectionChange(nextNotebookId, previousNotebookId) {
+            const choice = await openEarthChoiceDialog({
+                title: "是否要順便切換成當前食記?",
+                subtitle: "當前食記是指在聊天室中與你互動的食記，你在聊天室中加入、搜索餐廳，皆只針對當前食記。如果你只是要閱讀食記，請選擇「否」。",
+                options: [
+                    { label: "否", value: "no", variant: "outlined-default" },
+                    { label: "是", value: "yes", variant: "text-only" },
+                ],
+            });
+
+            if (!choice) {
+                renderNotebookSelector();
+                const select = document.getElementById("notebook-filter");
+                if (select) select.value = previousNotebookId;
+                return;
+            }
+
+            if (choice === "no") {
+                applyNotebookSelection(nextNotebookId);
+                return;
+            }
+
+            const result = await syncNotebookToCurrentChat(nextNotebookId);
+            if (result && result.cancelled) {
+                renderNotebookSelector();
+                const select = document.getElementById("notebook-filter");
+                if (select) select.value = previousNotebookId;
+                return;
+            }
+
+            await fetchNotebooks();
+            applyNotebookSelection((result && result.current_notebook_id) || nextNotebookId);
+            if (result && result.message) {
+                alert(result.message);
+            }
+        }
+
+        function openEarthChoiceDialog({ title = "選擇", subtitle = "", options = [] }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById("earth-dialog");
+                document.getElementById("earth-dialog-title").textContent = title;
+                document.getElementById("earth-dialog-subtitle").textContent = subtitle;
+                const optsWrap = document.getElementById("earth-dialog-options");
+                const inputWrap = document.getElementById("earth-dialog-input-wrap");
+                optsWrap.innerHTML = "";
+                inputWrap.style.display = "none";
+                document.getElementById("earth-dialog-ok").style.display = "none";
+                options.forEach((opt) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = `modal-btn earth-choice-btn${opt.variant ? ` ${opt.variant}` : ""}`;
+                    btn.textContent = opt.label;
+                    btn.addEventListener("click", () => {
+                        closeEarthDialog();
+                        resolve(opt.value);
+                    });
+                    optsWrap.appendChild(btn);
+                });
+                modal.classList.add("show");
+                modal.setAttribute("aria-hidden", "false");
+                document.getElementById("earth-dialog-cancel").onclick = () => {
+                    closeEarthDialog();
+                    resolve("");
+                };
+            });
+        }
+
+        function openEarthInputDialog({ title = "輸入", subtitle = "", placeholder = "", defaultValue = "" }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById("earth-dialog");
+                document.getElementById("earth-dialog-title").textContent = title;
+                document.getElementById("earth-dialog-subtitle").textContent = subtitle;
+                const optsWrap = document.getElementById("earth-dialog-options");
+                const inputWrap = document.getElementById("earth-dialog-input-wrap");
+                const input = document.getElementById("earth-dialog-input");
+                optsWrap.innerHTML = "";
+                inputWrap.style.display = "block";
+                input.placeholder = placeholder;
+                input.value = defaultValue || "";
+                document.getElementById("earth-dialog-ok").style.display = "inline-flex";
+                modal.classList.add("show");
+                modal.setAttribute("aria-hidden", "false");
+                document.getElementById("earth-dialog-cancel").onclick = () => {
+                    closeEarthDialog();
+                    resolve("");
+                };
+                document.getElementById("earth-dialog-ok").onclick = () => {
+                    const v = (input.value || "").trim();
+                    closeEarthDialog();
+                    resolve(v);
+                };
+            });
+        }
+
+        function closeEarthDialog() {
+            const modal = document.getElementById("earth-dialog");
+            modal.classList.remove("show");
+            modal.setAttribute("aria-hidden", "true");
+        }
+
+        function createNotebookByType(targetType, name) {
+            const endpoint = targetType === "group" ? fdUrl("/notebooks/create_group") : fdUrl("/notebooks/create_personal");
+            return fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_name: name.trim()
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || "新增失敗");
+                    selectedNotebookId = body.notebook.notebook_id;
+                    return fetchNotebooks().then(fetchAndRenderLocations);
+                });
+        }
+
+        async function createNotebook() {
+            const targetType = await openEarthChoiceDialog({
+                title: "新增食記",
+                subtitle: "請選擇食記類型",
+                options: [
+                    { label: "個人食記", value: "personal" },
+                    { label: "群組食記", value: "group" },
+                ],
+            });
+            if (!targetType) return;
+            const name = await openEarthInputDialog({
+                title: "新增食記",
+                subtitle: targetType === "group" ? "請輸入群組食記名稱" : "請輸入個人食記名稱",
+                placeholder: "例如：晚餐雷達",
+            });
+            if (!name) return;
+            return createNotebookByType(targetType, name)
+                .catch((err) => {
+                    console.error("Failed to create notebook", err);
+                    const reason = (err && err.message) ? err.message : "請稍後再試";
+                    window.alert(`❌ 新增食記失敗：${reason}`);
+                });
+        }
+
+        async function duplicateCurrentNotebook() {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve();
+            const targetType = await openEarthChoiceDialog({
+                title: "建立食記複本",
+                subtitle: "請選擇複本類型",
+                options: [
+                    { label: "個人複本", value: "personal" },
+                    { label: "群組複本", value: "group" },
+                ],
+            });
+            if (!targetType) return Promise.resolve();
+            return fetch(fdUrl('/notebooks/duplicate'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ line_user_id: lineUserId, notebook_id: selected.notebook_id, target_type: targetType })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || '複製失敗');
+                    selectedNotebookId = body.notebook.notebook_id;
+                    return fetchNotebooks().then(fetchAndRenderLocations);
+                })
+                .catch((err) => {
+                    window.alert(`❌ 建立食記複本失敗：${(err && err.message) ? err.message : '請稍後再試'}`);
+                });
+        }
+
+        function deleteCurrentNotebook() {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve();
+            const confirmed = window.confirm(`確定刪除食記「${selected.notebook_name || '未命名'}」？`);
+            if (!confirmed) return Promise.resolve();
+            return fetch(fdUrl('/notebooks/delete'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ line_user_id: lineUserId, notebook_id: selected.notebook_id })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || '刪除失敗');
+                    return fetchNotebooks().then(() => {
+                        if (!notebooks.find((nb) => nb.notebook_id === selectedNotebookId) && notebooks.length > 0) {
+                            selectedNotebookId = notebooks[0].notebook_id;
+                        }
+                        return fetchAndRenderLocations();
+                    });
+                })
+                .catch((err) => {
+                    window.alert(`❌ 刪除食記失敗：${(err && err.message) ? err.message : '請稍後再試'}`);
+                });
+        }
+
+        function renameCurrentNotebook() {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve();
+            const suggest = selected.notebook_name || "";
+            const name = window.prompt("請輸入新的食記名稱", suggest);
+            if (!name || !name.trim()) return Promise.resolve();
+
+            return fetch(fdUrl("/notebooks/rename"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selected.notebook_id,
+                    new_name: name.trim()
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || "改名失敗");
+                    return fetchNotebooks();
+                })
+                .catch((err) => {
+                    console.error("Failed to rename notebook", err);
+                    const reason = (err && err.message) ? err.message : "請稍後再試";
+                    window.alert(`❌ 改名失敗：${reason}`);
+                });
+        }
+
+        function getDownrankedPairsForCurrentNotebook() {
+            const mapObj = getDownrankedMap();
+            const prefix = `${selectedNotebookId}::`;
+            return Object.keys(mapObj)
+                .filter((k) => k.startsWith(prefix) && mapObj[k])
+                .map((k) => {
+                    const rest = k.slice(prefix.length);
+                    const sep = rest.indexOf("::");
+                    if (sep < 0) return null;
+                    const shop_name = rest.slice(0, sep).trim();
+                    const address = rest.slice(sep + 2).trim();
+                    if (!shop_name) return null;
+                    return { shop_name, address };
+                })
+                .filter(Boolean);
+        }
+
+        function exportCurrentNotebookCsv() {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve();
+            const excludeDownranked = getDownrankedPairsForCurrentNotebook();
+
+            return fetch(fdUrl('/notebooks/export_to_sheets'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selected.notebook_id,
+                    exclude_downranked: excludeDownranked
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok) {
+                        if (body && body.need_google_bind && body.bind_url) {
+                            const go = window.confirm('第一次需要綁定 Google 帳號，現在前往授權？');
+                            if (go) {
+                                window.location.assign(body.bind_url);
+                            }
+                            return;
+                        }
+                        throw new Error((body && body.error) || '匯出失敗');
+                    }
+                    const url = body.spreadsheet_url;
+                    if (!url) throw new Error('未取得 Google Sheet 連結');
+                    window.location.assign(url);
+                })
+                .catch((err) => {
+                    console.error('Failed to export notebook to sheets', err);
+                    const reason = (err && err.message) ? err.message : '請稍後再試';
+                    window.alert(`❌ 匯出到 Google Sheets 失敗：${reason}`);
+                });
+        }
+
+        let selectedShareMode = "";
+        let currentShareLink = "";
+
+        function renderShareModeUi() {
+            const descEl = document.getElementById("share-mode-desc");
+            const collabBtn = document.getElementById("share-collab-btn");
+            const copyBtn = document.getElementById("share-copy-btn");
+            if (selectedShareMode === "collab") {
+                descEl.textContent = "共筆：對方加入共編群組食記。";
+                collabBtn.classList.add("primary");
+                copyBtn.classList.remove("primary");
+            } else if (selectedShareMode === "copy") {
+                descEl.textContent = "複本：對方新增一份個人食記。";
+                copyBtn.classList.add("primary");
+                collabBtn.classList.remove("primary");
+            } else {
+                descEl.textContent = "請先選擇分享方式。";
+                collabBtn.classList.remove("primary");
+                copyBtn.classList.remove("primary");
+            }
+        }
+
+        function createShareLink(mode) {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve("");
+
+            if (mode === "collab" && selected.notebook_type === "personal") {
+                const confirmed = window.confirm("此食記目前是個人食記，是否確定調整成共編食記？");
+                if (!confirmed) return Promise.resolve("");
+            }
+
+            return fetch(fdUrl('/notebooks/create_share_link'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selected.notebook_id,
+                    mode
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || '產生分享連結失敗');
+                    const link = body.share_url || '';
+                    if (!link) throw new Error('分享連結為空');
+                    currentShareLink = link;
+                    const wrap = document.getElementById("share-link-wrap");
+                    const input = document.getElementById("share-link-input");
+                    input.value = link;
+                    wrap.style.display = "block";
+                    return link;
+                })
+                .catch((err) => {
+                    console.error('Failed to create share link', err);
+                    window.alert(`❌ 產生分享連結失敗：${(err && err.message) ? err.message : '請稍後再試'}`);
+                    return "";
+                });
+        }
+
+        function closeShareModal() {
+            const el = document.getElementById("share-modal");
+            el.classList.remove("show");
+            el.setAttribute("aria-hidden", "true");
+        }
+
+        function openShareNotebookDialog() {
+            selectedShareMode = "collab";
+            currentShareLink = "";
+            renderShareModeUi();
+            document.getElementById("share-link-wrap").style.display = "none";
+            document.getElementById("share-link-input").value = "";
+            const el = document.getElementById("share-modal");
+            el.classList.add("show");
+            el.setAttribute("aria-hidden", "false");
+            createShareLink(selectedShareMode);
+        }
+
+        function exportToGoogleMapsList() {
+            const selected = getSelectedNotebook();
+            if (!selected) return Promise.resolve();
+            const modeRaw = window.prompt("匯出模式：輸入 1=匯入既有清單，2=新增清單", "1");
+            const mode = modeRaw === "2" ? "new" : "existing";
+
+            return fetch(fdUrl("/notebooks/export_google_maps"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    line_user_id: lineUserId,
+                    notebook_id: selected.notebook_id,
+                    mode
+                })
+            })
+                .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
+                .then(({ ok, body }) => {
+                    if (!ok || !body.ok) throw new Error(body.error || "匯出失敗");
+                    const blob = new Blob([body.csv || ""], { type: "text/csv;charset=utf-8" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${(selected.notebook_name || "hoja").replace(/\s+/g, "_")}_google_maps_export.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    const hint = body.hint || "已匯出 CSV";
+                    window.alert(`✅ 已匯出 ${body.count || 0} 筆\n${hint}`);
+                    if (mode === "new") {
+                        window.open("https://www.google.com/maps/d/", "_blank", "noopener");
+                    } else {
+                        window.open("https://www.google.com/maps/saved", "_blank", "noopener");
+                    }
+                })
+                .catch((err) => {
+                    console.error("Failed to export google maps list", err);
+                    window.alert("❌ 匯出 Google 地圖清單失敗，請稍後再試。");
+                });
+        }
+
+        function fetchAndRenderLocations() {
+            const qs = new URLSearchParams({
+                line_user_id: lineUserId,
+                notebook_id: selectedNotebookId
+            }).toString();
+            return fetch(fdUrl(`/get_locations?${qs}`))
+                .then((res) => res.json())
+                .then((data) => {
+                    const locations = Array.isArray(data.locations) ? data.locations : [];
+                    const notebookMeta = data.notebook || {};
+                    currentNotebookType = notebookMeta.notebook_type || (String(selectedNotebookId).startsWith("group:") ? "group" : "personal");
+
+                    if (!Array.isArray(locations) || locations.length === 0) {
+                        allLocations = [];
+                        searchResultRows = [];
+                        clearSearchMarkers();
+                        renderSearchResults([]);
+                        renderEmpty("目前這本食記還沒有可顯示的餐廳資料。");
+                        return;
+                    }
+
+                    allLocations = locations
+                        .map((location) => {
+                            const pos = { lat: Number(location.lat), lng: Number(location.lng) };
+                            if (Number.isNaN(pos.lat) || Number.isNaN(pos.lng)) {
+                                return null;
+                            }
+                            const createdAtTs = Date.parse(location.createdAt || "") || 0;
+                            const recordId = Number(location.recordId || 0) || 0;
+                            return {
+                                ...location,
+                                lat: pos.lat,
+                                lng: pos.lng,
+                                address: location.address || "",
+                                creator: location.creator || "",
+                                postUrl: location.postUrl || "",
+                                visitRecord: Number(location.visitRecord) || 0,
+                                feeling: location.feeling || "",
+                                createdAtTs,
+                                recordId,
+                                googleRating: location.googleRating,
+                                distanceKm: distanceKm(centerPoint, pos)
+                            };
+                        })
+                        .filter(Boolean)
+                        .sort((a, b) => {
+                            if (isLocationLinkMode) {
+                                const diffTs = (b.createdAtTs || 0) - (a.createdAtTs || 0);
+                                if (diffTs !== 0) return diffTs;
+                                return (b.recordId || 0) - (a.recordId || 0);
+                            }
+                            const diffId = (b.recordId || 0) - (a.recordId || 0);
+                            if (diffId !== 0) return diffId;
+                            return (b.createdAtTs || 0) - (a.createdAtTs || 0);
+                        });
+
+                    if (allLocations.length === 0) {
+                        renderEmpty("沒有有效座標的店家資料。");
+                        return;
+                    }
+
+                    // URL 未帶經緯度時：用第一筆餐廳座標作為初始中心點。
+                    if (!isLocationLinkMode) {
+                        const first = allLocations[0];
+                        if (first && Number.isFinite(first.lat) && Number.isFinite(first.lng)) {
+                            setCenterPoint(first.lat, first.lng, { save: false, refresh: false });
+                        }
+                    }
+
+                    applyDistanceFilter();
+                    fetchSearchTags();
+                })
+                .catch((err) => {
+                    console.error("Failed to fetch locations", err);
+                    renderEmpty("讀取店家資料失敗，請稍後再試。");
+                });
+        }
+
+        function setupResize() {
+            const mapWrap = document.getElementById("map-wrap");
+            const handle = document.getElementById("resize-handle");
+            const indicator = handle.querySelector(".handle-indicator");
+            let dragging = false;
+            let startY = 0;
+            let lastY = 0;
+            const SWIPE_THRESHOLD = 22;
+
+            function refreshIndicator() {
+                if (!indicator) return;
+                const basis = parseFloat(mapWrap.style.flexBasis || "40") || 40;
+                // 尖端指向較大的區塊：上方大 -> ︿；下方大 -> ﹀
+                indicator.textContent = basis > 50 ? "︿" : "﹀";
+            }
+
+            function applyPct(pct) {
+                document.body.classList.remove("map-max-mode");
+                mapWrap.style.flexBasis = `${pct}%`;
+                refreshIndicator();
+                if (map) {
+                    google.maps.event.trigger(map, "resize");
+                }
+            }
+
+            handle.addEventListener("pointerdown", (event) => {
+                if (forceLandscapeLayout || window.matchMedia("(orientation: landscape) and (max-height: 520px)").matches) {
+                    return;
+                }
+                dragging = true;
+                startY = event.clientY;
+                lastY = event.clientY;
+                document.body.classList.add("dragging-resize");
+                handle.setPointerCapture(event.pointerId);
+            });
+
+            handle.addEventListener("pointermove", (event) => {
+                if (!dragging) return;
+                lastY = event.clientY;
+            });
+
+            handle.addEventListener("pointerup", () => {
+                if (!dragging) return;
+                dragging = false;
+                document.body.classList.remove("dragging-resize");
+                const delta = lastY - startY;
+                if (delta <= -SWIPE_THRESHOLD) {
+                    // 往上滑：上/下 = 2:3
+                    applyPct(40);
+                } else if (delta >= SWIPE_THRESHOLD) {
+                    // 往下滑：上/下 = 3:2
+                    applyPct(60);
+                } else {
+                    // 點一下也切換 2:3 / 3:2
+                    const basis = parseFloat(mapWrap.style.flexBasis || "40") || 40;
+                    applyPct(basis <= 50 ? 60 : 40);
+                }
+            });
+
+            handle.addEventListener("pointercancel", () => {
+                dragging = false;
+                document.body.classList.remove("dragging-resize");
+            });
+
+            refreshIndicator();
+        }
+
+        function setMapMaxMode() {
+            // 已停用：使用者要求取消所有自動比例調整
+        }
+
+        function setListMaxMode() {
+            // 已停用：使用者要求取消所有自動比例調整
+        }
+
+        function initMap() {
+            mapInitDone = true;
+            centerIcon = {
+                path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                fillColor: "#285943",
+                fillOpacity: 1,
+                strokeColor: "#f6eee0",
+                strokeWeight: 2,
+                scale: 7,
+                rotation: 45
+            };
+
+            normalIcon = {
+                path: google.maps.SymbolPath.CIRCLE,
+                fillColor: "#8b5e3c",
+                fillOpacity: 1,
+                strokeColor: "#f6eee0",
+                strokeWeight: 2,
+                scale: 6
+            };
+
+            selectedIcon = {
+                path: google.maps.SymbolPath.CIRCLE,
+                fillColor: "#a3451f",
+                fillOpacity: 1,
+                strokeColor: "#fff3de",
+                strokeWeight: 3,
+                scale: 10
+            };
+
+            map = new google.maps.Map(document.getElementById("map"), {
+                zoom: 12,
+                center: centerPoint,
+                mapTypeControl: false,
+                streetViewControl: false,
+                keyboardShortcuts: false,
+                styles: [
+                    { elementType: "geometry", stylers: [{ color: "#f3ebdc" }] },
+                    { elementType: "labels.text.fill", stylers: [{ color: "#5f4d38" }] },
+                    { elementType: "labels.text.stroke", stylers: [{ color: "#f7f0e4" }] },
+                    { featureType: "road", elementType: "geometry", stylers: [{ color: "#dbc7ab" }] },
+                    { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#cfb190" }] },
+                    { featureType: "water", elementType: "geometry", stylers: [{ color: "#c7d8d4" }] },
+                    { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#d9e3c7" }] }
+                ]
+            });
+
+            if (hasQueryCenter) {
+                centerMarker = new google.maps.Marker({
+                    position: centerPoint,
+                    map,
+                    title: "你的位置",
+                    icon: centerIcon,
+                    zIndex: 1000
+                });
+            } else {
+                centerMarker = null;
+            }
+
+            if (isLocationLinkMode) {
+                rangeCircle = new google.maps.Circle({
+                    strokeColor: "#9a5b38",
+                    strokeOpacity: 0.75,
+                    strokeWeight: 2,
+                    fillColor: "#c88f63",
+                    fillOpacity: 0.12,
+                    center: centerPoint,
+                    map
+                });
+                updateRangeCircle();
+            } else {
+                rangeCircle = null;
+            }
+            fetchAndRenderLocations();
+
+            // Keep center marker fixed to the resolved center point.
+            // Do not move center point by map panning/dragging.
+            if (!hasQueryCenter && navigator.geolocation) {
+                requestBrowserGps(false, { promoteMode: true });
+            }
+            tryUseBrowserGps();
+        }
+
+        function loadMapScript() {
+            if (!mapsApiKey || mapsApiKey.startsWith("REPLACE_WITH_")) {
+                renderEmpty("GOOGLE_MAPS_API_KEY 未設定，無法載入地圖。");
+                return;
+            }
+
+            window.gm_authFailure = () => {
+                renderEmpty(
+                    "Google Maps 驗證失敗。請確認此 key 已啟用 Maps JavaScript API、" +
+                    "計費已開啟，且 HTTP referrer 包含 https://twtools.xyz/*。 " +
+                    "可先檢查 /health/maps-key。"
+                );
+            };
+
+            const script = document.createElement("script");
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${mapsApiKey}&callback=initMap&loading=async`;
+            script.onerror = () => {
+                renderEmpty("Google Maps 載入失敗。請確認 API Key、Google Maps JavaScript API 啟用狀態，與網域限制包含 twtools.xyz。");
+            };
+            script.async = true;
+            document.head.appendChild(script);
+
+            setTimeout(() => {
+                if (!mapInitDone) {
+                    renderEmpty(
+                        "Google Maps 初始化失敗。常見原因：Maps JavaScript API 未啟用 " +
+                        "(ApiNotActivatedMapError) 或 key 的網域限制不含 twtools.xyz。 " +
+                        "請先開啟 /health/maps-key 檢查目前 key 狀態。"
+                    );
+                }
+            }, 6000);
+        }
+
+        const distanceControlWrap = document.getElementById("map-distance-control");
+        const distanceSliderEl = document.getElementById("distance-slider");
+
+        function jumpSliderToPointer(clientY) {
+            const rect = distanceControlWrap.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (rect.bottom - clientY) / Math.max(1, rect.height)));
+            const idx = Math.round(ratio * (DISTANCE_VALUES.length - 1));
+            distanceSliderEl.value = String(idx);
+            distanceSliderEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+
+        let distanceDragActive = false;
+        distanceControlWrap.addEventListener("pointerdown", (e) => {
+            distanceDragActive = true;
+            e.preventDefault();
+            e.stopPropagation();
+            jumpSliderToPointer(e.clientY);
+        });
+        distanceControlWrap.addEventListener("pointermove", (e) => {
+            if (!distanceDragActive) return;
+            e.preventDefault();
+            e.stopPropagation();
+            jumpSliderToPointer(e.clientY);
+        });
+        distanceControlWrap.addEventListener("pointerup", () => {
+            distanceDragActive = false;
+        });
+        distanceControlWrap.addEventListener("pointercancel", () => {
+            distanceDragActive = false;
+        });
+
+        distanceControlWrap.addEventListener("touchstart", (e) => {
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            distanceDragActive = true;
+            e.preventDefault();
+            e.stopPropagation();
+            jumpSliderToPointer(t.clientY);
+        }, { passive: false });
+        distanceControlWrap.addEventListener("touchmove", (e) => {
+            if (!distanceDragActive) return;
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            e.preventDefault();
+            e.stopPropagation();
+            jumpSliderToPointer(t.clientY);
+        }, { passive: false });
+        ["touchend", "touchcancel"].forEach((evt) => distanceControlWrap.addEventListener(evt, () => { distanceDragActive = false; }));
+
+        distanceSliderEl.addEventListener("input", () => {
+            showDistanceBadge();
+            // 切換搜索範圍：清掉現有搜尋結果，避免跨範圍混用
+            searchResultRows = [];
+            clearSearchMarkers();
+            renderSearchResults([]);
+
+            if (mapInitDone) {
+                applyDistanceFilter();
+                if (getDistanceLimitKm() === null) {
+                    requestAnimationFrame(() => {
+                        fitMapToRenderedMarkers();
+                    });
+                } else {
+                    fitMapToRangeCircle();
+                }
+            }
+            saveDistancePreference();
+        });
+        ["pointerdown", "touchstart", "mouseenter"].forEach((evt) => {
+            distanceControlWrap.addEventListener(evt, () => {
+                distanceControlWrap.classList.add("active");
+                showDistanceBadge();
+            }, { passive: true });
+        });
+        ["pointerup", "touchend", "mouseleave"].forEach((evt) => {
+            distanceControlWrap.addEventListener(evt, () => {
+                clearTimeout(showDistanceBadge._timer);
+                showDistanceBadge._timer = setTimeout(() => {
+                    distanceControlWrap.classList.remove("active");
+                    document.getElementById("distance-value-badge").classList.remove("show");
+                }, 700);
+            }, { passive: true });
+        });
+        const topSearchInput = document.getElementById("top-search");
+        const topSearchClearBtn = document.getElementById("top-search-clear");
+
+        function syncTopSearchClearButton() {
+            if (!topSearchClearBtn) return;
+            topSearchClearBtn.classList.toggle("show", Boolean((topSearchInput.value || "").length));
+        }
+
+        topSearchInput.addEventListener("input", (event) => {
+            searchKeyword = event.target.value || "";
+            syncTopSearchClearButton();
+            if (mapInitDone) applyDistanceFilter();
+        });
+        topSearchClearBtn.addEventListener("click", () => {
+            topSearchInput.value = "";
+            searchKeyword = "";
+            syncTopSearchClearButton();
+            if (mapInitDone) applyDistanceFilter();
+            topSearchInput.focus();
+        });
+        syncTopSearchClearButton();
+
+        function openActionMenu() {
+            document.body.classList.add("action-menu-open");
+        }
+        function closeActionMenu() {
+            document.body.classList.remove("action-menu-open");
+        }
+
+        const accountBtn = document.getElementById("account-manage-btn");
+        ["selectstart", "contextmenu"].forEach((evt) => accountBtn.addEventListener(evt, (e) => e.preventDefault()));
+        accountBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (document.body.classList.contains("action-menu-open")) {
+                closeActionMenu();
+            } else {
+                openActionMenu();
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            const menu = document.getElementById("action-menu");
+            if (!document.body.classList.contains("action-menu-open")) return;
+            if (e.target.closest("#account-manage-btn") || (menu && e.target.closest("#action-menu"))) return;
+            closeActionMenu();
+        });
+
+        const notebookSelect = document.getElementById("notebook-filter");
+        const notebookGroup = document.querySelector(".notebook-group");
+        if (notebookGroup) {
+            notebookGroup.addEventListener("click", (event) => {
+                if (event.target === notebookSelect) return;
+                event.preventDefault();
+                openNotebookPicker();
+            });
+        }
+        ["mousedown", "touchstart"].forEach((evt) => {
+            notebookSelect.addEventListener(evt, (e) => {
+                if (!shouldAllowSelectOpen(e, notebookSelect)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }, { passive: false });
+        });
+
+        notebookSelect.addEventListener("change", async (event) => {
+            const nextNotebookId = event.target.value;
+            const previousNotebookId = selectedNotebookId;
+            if (!nextNotebookId || nextNotebookId === previousNotebookId) {
+                renderNotebookSelector();
+                return;
+            }
+            try {
+                await handleNotebookSelectionChange(nextNotebookId, previousNotebookId);
+            } catch (err) {
+                console.error("Failed to switch notebook", err);
+                renderNotebookSelector();
+                const select = document.getElementById("notebook-filter");
+                if (select) select.value = previousNotebookId;
+                alert(err && err.message ? err.message : "切換食記失敗");
+            }
+        });
+
+        let renamePressTimer = null;
+        const startRenamePress = () => {
+            clearTimeout(renamePressTimer);
+            renamePressTimer = setTimeout(() => {
+                renameCurrentNotebook();
+            }, 700);
+        };
+        const cancelRenamePress = () => {
+            clearTimeout(renamePressTimer);
+            renamePressTimer = null;
+        };
+
+        notebookSelect.addEventListener("mousedown", startRenamePress);
+        notebookSelect.addEventListener("touchstart", startRenamePress, { passive: true });
+        notebookSelect.addEventListener("mouseup", cancelRenamePress);
+        notebookSelect.addEventListener("mouseleave", cancelRenamePress);
+        notebookSelect.addEventListener("touchend", cancelRenamePress);
+        notebookSelect.addEventListener("touchcancel", cancelRenamePress);
+
+        document.getElementById("account-setting-fab").addEventListener("click", () => {
+            window.location.href = fdUrl("/u/account");
+        });
+        document.getElementById("new-personal-notebook-fab").addEventListener("click", () => {
+            createNotebook();
+        });
+        document.getElementById("duplicate-notebook-fab").addEventListener("click", () => {
+            duplicateCurrentNotebook();
+        });
+        document.getElementById("delete-notebook-fab").addEventListener("click", () => {
+            deleteCurrentNotebook();
+        });
+        document.getElementById("gps-request-btn").addEventListener("click", () => {
+            requestBrowserGps(true);
+        });
+        document.getElementById("export-csv-fab").addEventListener("click", () => {
+            exportCurrentNotebookCsv();
+        });
+        document.getElementById("share-notebook-fab").addEventListener("click", () => {
+            openShareNotebookDialog();
+        });
+        document.getElementById("search-more-btn").addEventListener("click", () => {
+            searchMoreRestaurants();
+        });
+        document.getElementById("share-cancel-btn").addEventListener("click", closeShareModal);
+        document.getElementById("share-collab-btn").addEventListener("click", () => {
+            selectedShareMode = "collab";
+            renderShareModeUi();
+            createShareLink(selectedShareMode);
+        });
+        document.getElementById("share-copy-btn").addEventListener("click", () => {
+            selectedShareMode = "copy";
+            renderShareModeUi();
+            createShareLink(selectedShareMode);
+        });
+        document.getElementById("share-submit-btn").addEventListener("click", async () => {
+            if (!selectedShareMode) {
+                window.alert("請先選擇分享方式");
+                return;
+            }
+            const link = currentShareLink || await createShareLink(selectedShareMode);
+            if (!link) return;
+
+            const selected = getSelectedNotebook();
+            const shareText = selectedShareMode === "collab"
+                ? `一起共編食記：${selected?.notebook_name || "食記"}`
+                : `食記複本給你：${selected?.notebook_name || "食記"}`;
+
+            if (navigator.share) {
+                navigator.share({
+                    title: "Hoja 貪吃狗｜分享食記",
+                    text: shareText,
+                    url: link
+                }).catch((err) => {
+                    console.warn("share cancelled/failed", err);
+                });
+                return;
+            }
+            window.prompt("此瀏覽器不支援原生分享，請複製連結：", link);
+        });
+        document.getElementById("share-copy-link-btn").addEventListener("click", async () => {
+            const input = document.getElementById("share-link-input");
+            const val = (input.value || "").trim();
+            if (!val) return;
+            try {
+                await navigator.clipboard.writeText(val);
+                window.alert("✅ 已複製分享網址");
+            } catch (_) {
+                input.select();
+                document.execCommand("copy");
+                window.alert("✅ 已複製分享網址");
+            }
+        });
+        document.getElementById("rating-slider").addEventListener("input", syncModalRatingDisplay);
+        document.getElementById("eat-cancel-btn").addEventListener("click", closeEatModal);
+        document.getElementById("eat-prev-btn").addEventListener("click", () => setEatModalStep("A"));
+        document.getElementById("eat-next-btn").addEventListener("click", () => setEatModalStep("B"));
+        document.getElementById("eat-submit-btn").addEventListener("click", submitEatRecord);
+        document.getElementById("eat-modal").addEventListener("click", (event) => {
+            if (event.target.id === "eat-modal") {
+                closeEatModal();
+            }
+        });
+        document.getElementById("share-modal").addEventListener("click", (event) => {
+            if (event.target.id === "share-modal") {
+                closeShareModal();
+            }
+        });
+
+        ["gesturestart", "gesturechange", "gestureend"].forEach((evtName) => {
+            document.addEventListener(evtName, (event) => {
+                if (event.target && event.target.closest && event.target.closest("#map-wrap")) {
+                    return;
+                }
+                event.preventDefault();
+            }, { passive: false });
+        });
+
+        document.addEventListener("touchmove", (event) => {
+            if (event.touches && event.touches.length > 1) {
+                if (event.target && event.target.closest && event.target.closest("#map-wrap")) {
+                    return;
+                }
+                event.preventDefault();
+            }
+        }, { passive: false });
+
+        syncForceLandscapeLayoutClass();
+        window.addEventListener("resize", syncForceLandscapeLayoutClass);
+        window.addEventListener("orientationchange", syncForceLandscapeLayoutClass);
+
+        setupResize();
+        if (!isLocationLinkMode) {
+            const mapWrap = document.getElementById("map-wrap");
+            mapWrap.style.flexBasis = "25%";
+            const distanceCtl = document.getElementById("map-distance-control");
+            if (distanceCtl) distanceCtl.style.display = "none";
+        }
+        setDistanceSelectValue(defaultMaxDistanceKm);
+        const tailCheckOk = runSearchTailCardSelfCheck();
+        window.__searchTailCardCheck = tailCheckOk;
+        startSearchTailCardGuard();
+        if (!isLocationLinkMode) {
+            const distanceLabel = document.querySelector('label[for="distance-filter"]');
+            if (distanceLabel && distanceLabel.parentElement) {
+                distanceLabel.parentElement.style.display = "none";
+            }
+        }
+        window.initMap = initMap;
+        window.onload = () => {
+            fetchNotebooks().finally(() => {
+                loadMapScript();
+            });
+        };
+    </script>
+</body>
+</html>

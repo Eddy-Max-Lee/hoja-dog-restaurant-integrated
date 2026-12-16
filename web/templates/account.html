@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hoja 帳號管理</title>
+  <style>
+    :root{--bg:#efe7da;--panel:#fff7ec;--line:#c8b79f;--text:#3d3124;--sub:#6a5a45;--green:#557a54;--green2:#8bb089}
+    body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);margin:0;padding:14px}
+    .card{max-width:680px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+    h1{margin:0 0 10px;font-size:20px}
+    .row{margin:8px 0}
+    .label{color:var(--sub);font-size:13px}
+    .value{font-weight:700}
+    .shiba{display:flex;align-items:center;gap:2px;margin-top:6px}
+    .head,.tail,.body{height:24px;background:#fff;border:1px solid #ddd;border-radius:6px}
+    .head{width:26px}
+    .tail{width:18px}
+    .body{width:18px}
+    .focus-wrap{margin-top:10px}
+    textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:8px;background:#fff9f0;padding:8px;box-sizing:border-box}
+    .buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    button{padding:8px 12px;border-radius:8px;border:1px solid #8b6a4d;background:#f7f1e7;color:#5f4d38;cursor:pointer}
+    a.action-link{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:1px solid #8b6a4d;background:#f7f1e7;color:#5f4d38;cursor:pointer;text-decoration:none}
+    .primary{background:linear-gradient(135deg,var(--green2),var(--green));border-color:#4f6b4f;color:#f4f8f0}
+    button[disabled]{opacity:.55;cursor:not-allowed}
+    .copyright{margin-top:16px;color:#7a6a56;font-size:12px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🐶 Hoja 帳號管理</h1>
+
+    <div class="row"><div class="label">1. 你的名字 (Line 顯示名稱)</div><div id="line-name" class="value">-</div></div>
+
+    <div class="row">
+      <div class="label">2. 匿稱 (會顯示在排行榜)</div>
+      <input id="account-name-input" type="text" placeholder="輸入你的匿名名稱" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff9f0;box-sizing:border-box;margin-top:6px" />
+      <div class="buttons" style="margin-top:8px; justify-content: flex-end;">
+        <button id="save-account-name-btn" class="primary">儲存匿稱</button>
+      </div>
+    </div>
+
+    <div class="row"><div class="label">3. LineID</div><div id="line-id" class="value"></div></div>
+    <div class="row"><div class="label">4. 狗勾食糧</div><div id="dog-food" class="value">0</div></div>
+    <div class="row">
+      <div class="label">5. 你的 Hoja 等級</div>
+      <div id="level-text" class="value">Lv.1</div>
+      <div id="shiba" class="shiba"></div>
+    </div>
+    <div class="row"><div class="label">6. 你的成就</div><div class="value">（敬請期待）</div></div>
+    <div class="row">
+      <div class="buttons" style="margin-top:10px;">
+        <button id="leaderboard-btn" disabled title="排行榜暫時停用">🏆 排行榜暫停開放</button>
+        <a class="action-link" id="logs-link" href="#">群組 Log</a>
+      </div>
+    </div>
+
+    <div class="focus-wrap">
+      <div class="label">7. 特別關注</div>
+      <input id="focus-combo" list="focus-options" placeholder="例如：衛生、排隊、聚餐友善..." style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff9f0;box-sizing:border-box;margin-top:6px" />
+      <datalist id="focus-options">
+        <option value="衛生"></option>
+        <option value="要不要排隊"></option>
+        <option value="適不適合聚餐"></option>
+        <option value="親子友善"></option>
+        <option value="停車方便"></option>
+      </datalist>
+      <textarea id="focus-text"></textarea>
+      <div class="buttons">
+        <button id="clear-btn">清除</button>
+        <button id="restore-btn">復原</button>
+        <button id="save-btn" class="primary">儲存關注</button>
+        <button id="back-btn">回地圖</button>
+      </div>
+    </div>
+
+    <div class="copyright">CopyRight@Hojadog</div>
+  </div>
+
+  <script>
+    const lineUserId = {{ line_user_id | tojson }};
+    let lastSavedFocus = "";
+    let lastSavedAccountName = ""; // To track original account name
+    let currentMaxDistance = 'all';
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function setText(id, value) {
+      const el = byId(id);
+      if (!el) return false;
+      el.textContent = value ?? '';
+      return true;
+    }
+
+    function setValue(id, value) {
+      const el = byId(id);
+      if (!el) return false;
+      el.value = value ?? '';
+      return true;
+    }
+
+    function getValue(id) {
+      const el = byId(id);
+      return el ? (el.value || '') : '';
+    }
+
+    function renderShiba(level){
+      const el = byId('shiba');
+      if (!el) return; // Defensive check
+      el.innerHTML='';
+      const head=document.createElement('div'); head.className='head';
+      const tail=document.createElement('div'); tail.className='tail';
+      el.appendChild(head);
+      for(let i=1;i<level;i++){ const b=document.createElement('div'); b.className='body'; el.appendChild(b); }
+      el.appendChild(tail);
+    }
+
+    function load(){
+      Promise.all([
+        fetch(fdUrl(`/u/${encodeURIComponent(lineUserId)}/account/summary`)).then(r=>r.json()),
+        fetch(fdUrl(`/user_preferences?${new URLSearchParams({line_user_id: lineUserId}).toString()}`)).then(r=>r.json())
+      ])
+        .then(([d,p])=>{
+          if(!d.ok) throw new Error(d.error||'讀取失敗');
+          setText('line-name', d.line_name || '未命名');
+          setText('line-id', d.line_user_id || lineUserId);
+          setText('dog-food', d.dog_food || 0);
+          setText('level-text', `Lv.${d.hoja_level || 1}`);
+          renderShiba(d.hoja_level || 1);
+
+          lastSavedFocus = d.special_focus || '';
+          setValue('focus-text', lastSavedFocus);
+
+          // Set account-name-input value, prioritize saved preference, then Line display name
+          lastSavedAccountName = p.account_name || d.line_name || ''; // Use Line display name as default if no account_name saved
+          setValue('account-name-input', lastSavedAccountName);
+
+          currentMaxDistance = (p && p.max_distance_km !== undefined && p.max_distance_km !== null) ? p.max_distance_km : 'all';
+        })
+        .catch(e=>alert('❌ '+e.message));
+    }
+
+    const focusComboEl = byId('focus-combo');
+    if (focusComboEl) { // Defensive check
+      focusComboEl.addEventListener('change',(e)=>{
+        const v=e.target.value.trim(); if(!v) return;
+        const ta = byId('focus-text');
+        if (ta) { // Defensive check
+          ta.value = ta.value ? `${ta.value}\n${v}` : v;
+        }
+        e.target.value='';
+      });
+    }
+
+    const clearBtnEl = byId('clear-btn');
+    if (clearBtnEl) { // Defensive check
+      clearBtnEl.addEventListener('click',()=>{ 
+        const ta = byId('focus-text');
+        if (ta) ta.value=''; 
+      });
+    }
+    
+    const restoreBtnEl = byId('restore-btn');
+    if (restoreBtnEl) { // Defensive check
+      restoreBtnEl.addEventListener('click',()=>{ 
+        const ta = byId('focus-text');
+        if (ta) ta.value=lastSavedFocus; 
+      });
+    }
+
+    const saveAccountNameBtnEl = byId('save-account-name-btn');
+    if (saveAccountNameBtnEl) { // Defensive check
+      saveAccountNameBtnEl.addEventListener('click',()=>{
+        const newAccountName = getValue('account-name-input').trim();
+        if (newAccountName === lastSavedAccountName) {
+          alert('⚠️ 匿名名稱未變更。');
+          return;
+        }
+        fetch(fdUrl('/user_preferences'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          line_user_id: lineUserId,
+          account_name: newAccountName,
+          concern_points: getValue('focus-text'), // Send current focus to prevent overwrite
+          max_distance_km: currentMaxDistance // Send current distance to prevent overwrite
+        })})
+        .then(r=>r.json()).then(d=>{ if(!d.ok) throw new Error(d.error||'儲存匿名名稱失敗'); lastSavedAccountName=newAccountName; alert('✅ 匿名名稱已儲存！'); load();})
+        .catch(e=>alert('❌ '+e.message));
+      });
+    }
+
+    const saveBtnEl = byId('save-btn');
+    if (saveBtnEl) { // Defensive check
+      saveBtnEl.addEventListener('click',()=>{
+        fetch(fdUrl('/user_preferences'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          line_user_id: lineUserId,
+          account_name: getValue('account-name-input').trim(), // Send current account name
+          concern_points: getValue('focus-text'),
+          max_distance_km: currentMaxDistance
+        })})
+        .then(r=>r.json()).then(d=>{ if(!d.ok) throw new Error(d.error||'儲存失敗'); lastSavedFocus=getValue('focus-text'); alert('✅ 已儲存');})
+        .catch(e=>alert('❌ '+e.message));
+      });
+    }
+    
+    const backBtnEl = byId('back-btn');
+    if (backBtnEl) { // Defensive check
+      backBtnEl.addEventListener('click',()=> location.href=fdUrl(`/u/${encodeURIComponent(lineUserId)}`));
+    }
+    const logsLinkEl = byId('logs-link');
+    if (logsLinkEl) {
+      logsLinkEl.href = fdUrl(`/u/${encodeURIComponent(lineUserId)}/account/logs`);
+    }
+    load();
+  </script>
+</body>
+</html>

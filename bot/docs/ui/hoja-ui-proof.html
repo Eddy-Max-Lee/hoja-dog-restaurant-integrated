@@ -1,0 +1,786 @@
+<title>貪吃狗介面樣稿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap">
+<style>
+:root{
+  --bg:#e8e4dc; --surface:#fbfaf7; --surface-2:#f2eee7;
+  --ink:#221f28; --muted:#6d6773; --line:#d2ccc2; --line-soft:#e0dad0;
+  --accent:#8a4f28; --accent-soft:#f0e3d8;
+  --car:#4d8b6f; --moto:#d59a2f; --mixed:#8c6fb8; --danger:#a8432c;
+
+  /* Product screen palette — fixed, this is a device showing a light-themed app */
+  --app-bg:#faf7f2; --app-card:#ffffff; --app-ink:#2b241d; --app-muted:#8a7f72;
+  --app-line:#ece5db; --app-brand:#8a4f28; --app-brand-ink:#ffffff;
+  --app-good:#3f7d5f; --app-chip:#f4efe7;
+
+  --sans:"Noto Sans TC","Hiragino Sans","Microsoft JhengHei",system-ui,sans-serif;
+  --serif:"Noto Serif TC",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15141a; --surface:#1e1c24; --surface-2:#26232d;
+    --ink:#eceaf1; --muted:#9a94a2; --line:#332f3b; --line-soft:#2b2833;
+    --accent:#d99a68; --accent-soft:#33261d;
+    --car:#6fae90; --moto:#e0b25c; --mixed:#a98fd0; --danger:#d4705a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15141a; --surface:#1e1c24; --surface-2:#26232d;
+  --ink:#eceaf1; --muted:#9a94a2; --line:#332f3b; --line-soft:#2b2833;
+  --accent:#d99a68; --accent-soft:#33261d;
+  --car:#6fae90; --moto:#e0b25c; --mixed:#a98fd0; --danger:#d4705a;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 22px 72px}
+
+/* ---------- header ---------- */
+.masthead{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;justify-content:space-between;
+  border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:12px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+h1{font-family:var(--serif);font-size:clamp(28px,4.2vw,40px);line-height:1.22;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.lede{max-width:56ch;color:var(--muted);font-size:14.5px;margin:10px 0 0}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.legend b{color:var(--ink);font-weight:500}
+
+/* ---------- board ---------- */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px;margin-top:38px;align-items:start}
+@media(max-width:900px){.board{grid-template-columns:1fr;gap:44px}}
+.col{min-width:0}
+.col-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.col-num{font-family:var(--mono);font-size:11px;color:var(--app-brand);background:var(--accent-soft);
+  border-radius:3px;padding:2px 6px;letter-spacing:.06em}
+.col-title{font-family:var(--serif);font-size:19px;margin:0}
+.col-sub{font-size:12.5px;color:var(--muted);margin:0 0 16px}
+
+/* ---------- device ---------- */
+.device{width:100%;max-width:375px;margin:0 auto;background:var(--app-bg);border:1px solid var(--line);
+  border-radius:26px;overflow:hidden;box-shadow:0 18px 44px -24px rgba(20,14,8,.55);position:relative}
+.screen{height:660px;overflow-y:auto;overscroll-behavior:contain;position:relative;scroll-behavior:smooth;
+  font-size:14px;color:var(--app-ink);background:var(--app-bg)}
+.screen::-webkit-scrollbar{width:0}
+.screen{scrollbar-width:none}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:9px 16px 7px;
+  font-family:var(--mono);font-size:10.5px;color:var(--app-muted);background:var(--app-bg);
+  position:sticky;top:0;z-index:40;border-bottom:1px solid transparent}
+.statusbar .back{color:var(--app-ink);font-weight:500;font-family:var(--sans);font-size:12.5px;
+  background:none;border:0;padding:0;cursor:pointer}
+
+/* ---------- gallery ---------- */
+.gallery{position:relative;background:#e9e0d4}
+.rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.rail::-webkit-scrollbar{height:0}
+.shot{flex:0 0 100%;height:196px;scroll-snap-align:start;position:relative;display:flex;align-items:flex-end;padding:10px 12px}
+.shot span{font-size:10.5px;color:#fff;background:rgba(32,22,14,.42);padding:2px 7px;border-radius:20px;backdrop-filter:blur(3px)}
+.s1{background:radial-gradient(120% 90% at 30% 18%,#f6c667 0%,#d9772f 42%,#8d2f16 100%)}
+.s2{background:linear-gradient(155deg,#6b4a33 0%,#39281d 60%,#1e1510 100%)}
+.s3{background:radial-gradient(90% 100% at 70% 30%,#e8d7ba 0%,#b89468 55%,#6d5136 100%)}
+.s4{background:linear-gradient(200deg,#cfd9b8 0%,#8fa471 55%,#4f6142 100%)}
+.counter{position:absolute;right:11px;top:11px;font-family:var(--mono);font-size:11px;color:#fff;
+  background:rgba(28,19,12,.5);padding:3px 9px;border-radius:20px;backdrop-filter:blur(4px);
+  font-variant-numeric:tabular-nums}
+.dots{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;display:flex;gap:4px}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.45);transition:background .2s,width .2s}
+.dots i.on{background:#fff;width:14px;border-radius:3px}
+
+/* ---------- head block ---------- */
+.pad{padding:0 16px}
+.titlerow{display:flex;align-items:flex-start;gap:9px;margin:15px 0 0}
+.rname{font-family:var(--serif);font-size:21px;line-height:1.3;margin:0;flex:1}
+.hot{font-size:10.5px;background:#fbeee1;color:#a1521f;border-radius:20px;padding:3px 8px;white-space:nowrap;margin-top:3px}
+.metaline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px;font-size:12.5px;color:var(--app-muted)}
+.score{color:var(--app-ink);font-weight:700;font-variant-numeric:tabular-nums}
+.score em{font-style:normal;color:#d99a2f}
+.dot-sep{width:3px;height:3px;border-radius:50%;background:#cdc2b3}
+.open{color:var(--app-good);font-weight:500;display:flex;align-items:center;gap:4px}
+.open::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--app-good)}
+.addr{display:flex;align-items:flex-start;gap:8px;margin-top:11px;font-size:12.5px;color:#5c5044;line-height:1.5}
+.copy{flex:0 0 auto;font-size:11.5px;color:var(--app-brand);background:var(--app-chip);border:0;
+  border-radius:7px;padding:5px 9px;cursor:pointer;font-family:var(--sans);transition:background .15s}
+.copy:hover{background:#ece3d6}
+.copy.done{background:#e3f0e8;color:var(--app-good)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pills b{font-weight:400;font-size:11.5px;color:#7a6c5c;background:var(--app-chip);padding:4px 9px;border-radius:5px}
+
+/* ---------- section nav ---------- */
+.snav{position:sticky;top:33px;z-index:30;display:flex;gap:2px;background:var(--app-bg);
+  border-bottom:1px solid var(--app-line);padding:10px 16px 0;margin-top:16px}
+.snav button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:6px 0 9px;
+  font-family:var(--sans);font-size:12.5px;color:var(--app-muted);cursor:pointer;transition:color .15s}
+.snav button.on{color:var(--app-brand);border-bottom-color:var(--app-brand);font-weight:500}
+
+.sect{padding:18px 16px 4px}
+.sect h3{font-size:13px;margin:0 0 11px;letter-spacing:.02em;display:flex;align-items:center;gap:7px}
+.sect h3 small{font-weight:400;font-size:11px;color:var(--app-muted);font-family:var(--mono)}
+.card{background:var(--app-card);border:1px solid var(--app-line);border-radius:12px;padding:13px 14px}
+
+.kv{display:flex;flex-direction:column;gap:0}
+.kv-row{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--app-line)}
+.kv-row:last-child{border-bottom:0;padding-bottom:2px}
+.kv-row:first-child{padding-top:2px}
+.kv-ico{flex:0 0 17px;height:17px;color:#b3a795;margin-top:1px}
+.kv-ico svg{width:17px;height:17px;display:block;fill:currentColor}
+.kv-b{flex:1;min-width:0}
+.kv-k{font-size:11px;color:var(--app-muted);margin-bottom:1px}
+.kv-v{font-size:13px;line-height:1.5}
+.kv-v a{color:var(--app-brand);text-decoration:none;border-bottom:1px solid #e3d3c2}
+.acc{width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;font-family:var(--sans);
+  display:flex;align-items:center;gap:6px;color:var(--app-ink);font-size:13px}
+.acc .chev{margin-left:auto;color:#bcb0a0;transition:transform .2s}
+.acc[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.hours{display:none;margin-top:9px;border-top:1px dashed var(--app-line);padding-top:9px}
+.hours.show{display:block}
+.hours div{display:flex;justify-content:space-between;font-size:12px;color:#6b5f52;padding:3px 0;
+  font-variant-numeric:tabular-nums}
+.hours div.today{color:var(--app-ink);font-weight:500}
+
+.quote{background:var(--app-chip);border-radius:10px;padding:12px 13px;font-size:12.5px;line-height:1.75;color:#5b5044;margin-top:10px}
+.src{font-family:var(--mono);font-size:10px;color:var(--app-muted);letter-spacing:.04em;display:block;margin-top:8px}
+
+.dishrow{display:flex;flex-wrap:wrap;gap:6px}
+.dishrow b{font-weight:400;font-size:12.5px;background:var(--app-card);border:1px solid var(--app-line);
+  padding:6px 10px;border-radius:20px}
+.dishrow b.top{border-color:#e6cdae;background:#fdf6ec;color:#8a5a20}
+
+.bar{margin-bottom:12px}
+.bar:last-child{margin-bottom:0}
+.bar-t{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.bar-t i{font-style:normal;color:var(--app-muted);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.bar-track{height:5px;background:var(--app-chip);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;background:#b59a72;border-radius:3px}
+.disclaim{font-size:10.5px;color:var(--app-muted);margin-top:11px;line-height:1.5}
+
+.note{background:linear-gradient(180deg,#fff 0%,#fffaf2 100%);border:1px solid #efe1cd;border-radius:12px;padding:13px 14px}
+.note p{margin:0;font-size:12.5px;line-height:1.7;color:#5b5044}
+.note .from{display:flex;align-items:center;gap:7px;margin-top:11px;padding-top:10px;border-top:1px solid #f1e6d5;
+  font-size:11px;color:var(--app-muted)}
+.ig{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#f9ce34,#ee2a7b,#6228d7);flex:0 0 16px}
+
+/* ---------- sticky cta ---------- */
+.ctabar{position:sticky;bottom:0;z-index:35;display:flex;gap:8px;padding:10px 14px 13px;
+  background:linear-gradient(180deg,rgba(250,247,242,0) 0%,var(--app-bg) 26%);margin-top:14px}
+.cta{flex:1;background:var(--app-brand);color:var(--app-brand-ink);border:0;border-radius:11px;
+  padding:12px;font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px}
+.cta.ghost{flex:0 0 46px;background:var(--app-card);color:#8a7f72;border:1px solid var(--app-line);padding:12px 0}
+.cta.ghost.on{color:#c0392b;border-color:#f0d3cd;background:#fdf1ef}
+.cta.ghost svg{width:19px;height:19px;fill:currentColor}
+.cta.alt{flex:0 0 auto;background:var(--app-card);color:var(--app-brand);border:1px solid #e7d7c6;padding:12px 13px;font-size:13px}
+
+/* ---------- toast ---------- */
+.toast{position:absolute;left:50%;transform:translate(-50%,14px);bottom:74px;z-index:60;
+  background:rgba(33,25,18,.93);color:#fff;font-size:12.5px;padding:9px 15px;border-radius:22px;
+  display:flex;align-items:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;
+  white-space:nowrap;box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:none;border:0;color:#f2b97a;font-family:var(--sans);font-size:12.5px;cursor:pointer;padding:0}
+
+/* ---------- parking page ---------- */
+.rhead{display:flex;gap:11px;align-items:center;background:var(--app-card);border:1px solid var(--app-line);
+  border-radius:13px;padding:11px;margin:12px 16px 0}
+.rthumb{width:46px;height:46px;border-radius:9px;flex:0 0 46px;
+  background:radial-gradient(120% 90% at 30% 18%,#f6c667 0%,#d9772f 42%,#8d2f16 100%)}
+.rhead .n{font-size:14px;font-weight:500;line-height:1.35}
+.rhead .m{font-size:11.5px;color:var(--app-muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.rhead .go{margin-left:auto;font-size:11.5px;color:var(--app-brand);background:var(--app-chip);border:0;
+  border-radius:8px;padding:7px 9px;cursor:pointer;font-family:var(--sans)}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding:14px 16px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{height:0}
+.chip{flex:0 0 auto;font-size:12px;border-radius:20px;padding:6px 12px;border:1px solid var(--app-line);
+  background:var(--app-card);color:#6b5f52;cursor:pointer;font-family:var(--sans);
+  font-variant-numeric:tabular-nums;transition:background .15s}
+.chip.on{background:var(--app-brand);border-color:var(--app-brand);color:#fff}
+.chip[disabled]{opacity:.42;cursor:not-allowed;background:var(--app-chip);border-style:dashed}
+
+.maptop{display:flex;align-items:center;justify-content:space-between;padding:0 16px 8px}
+.maptop b{font-size:13px;font-weight:500}
+.maptop button{font-size:11.5px;color:var(--app-brand);background:none;border:0;cursor:pointer;font-family:var(--sans)}
+.mapbox{margin:0 16px;border-radius:13px;overflow:hidden;border:1px solid var(--app-line);position:relative;
+  height:228px;background:#eef0e9}
+.mapbox.hide{display:none}
+.mapbox svg.base{position:absolute;inset:0;width:100%;height:100%}
+
+.pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;
+  cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center}
+.pin .body{width:34px;height:34px;border-radius:50%;border:2.5px solid #fff;display:flex;align-items:center;
+  justify-content:center;box-shadow:0 3px 9px -2px rgba(30,20,10,.45);transition:transform .18s;position:relative}
+.pin .body svg{width:19px;height:19px;fill:#fff;display:block}
+.pin .badge{position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;border-radius:9px;
+  background:#2b241d;color:#fff;font-family:var(--mono);font-size:10px;line-height:17px;text-align:center;
+  border:1.5px solid #fff;padding:0 3px;font-variant-numeric:tabular-nums}
+.pin.car .body{background:var(--car)} .pin.moto .body{background:var(--moto)} .pin.mixed .body{background:var(--mixed)}
+.pin.on .body{transform:scale(1.2)}
+.pin.on{z-index:4}
+.pin .tip{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);background:#2b241d;color:#fff;
+  font-size:10.5px;padding:3px 8px;border-radius:5px;white-space:nowrap;opacity:0;transition:opacity .18s;pointer-events:none}
+.pin.on .tip{opacity:1}
+.pin.rest{z-index:6;width:56px;height:56px;margin:-28px 0 0 -28px;cursor:default}
+.pin.rest .body{width:42px;height:42px;background:var(--app-brand);border-width:3px;
+  box-shadow:0 0 0 7px rgba(138,79,40,.16),0 4px 12px -2px rgba(30,20,10,.5)}
+.pin.rest .body svg{width:22px;height:22px}
+.pin.rest .lab{position:absolute;top:46px;left:50%;transform:translateX(-50%);background:#fff;color:#2b241d;
+  font-size:10.5px;font-weight:500;padding:2px 8px;border-radius:5px;white-space:nowrap;
+  box-shadow:0 2px 6px -1px rgba(30,20,10,.3)}
+
+.lots{padding:14px 16px 0;display:flex;flex-direction:column;gap:9px}
+.lot{width:100%;text-align:left;background:var(--app-card);border:1px solid var(--app-line);border-radius:13px;
+  padding:12px 13px;cursor:pointer;font-family:var(--sans);color:var(--app-ink);transition:border-color .16s,background .16s}
+.lot:hover{border-color:#dcc9b2}
+.lot.on{border-color:var(--app-brand);background:#fffdfa;box-shadow:0 0 0 2px rgba(138,79,40,.1)}
+.lot-top{display:flex;align-items:flex-start;gap:9px}
+.lot-n{flex:0 0 21px;height:21px;border-radius:50%;font-family:var(--mono);font-size:10.5px;line-height:21px;
+  text-align:center;color:#fff;background:#2b241d;margin-top:1px}
+.lot-name{font-size:14px;font-weight:500;line-height:1.35}
+.lot-walk{font-size:11.5px;color:var(--app-muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.lot-kind{margin-left:auto;font-size:10.5px;padding:3px 7px;border-radius:5px;white-space:nowrap}
+.k-car{background:#e6f0ea;color:#3f7d5f} .k-mixed{background:#efe9f6;color:#6b4f99}
+.lot-fee{display:flex;align-items:baseline;gap:7px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--app-line)}
+.fee-n{font-size:16px;font-weight:700;color:var(--app-ink);font-variant-numeric:tabular-nums}
+.fee-u{font-size:11.5px;color:var(--app-muted)}
+.fee-soft{font-size:12.5px;color:#8a7f72}
+.fee-hint{margin-left:auto;font-size:10.5px;color:#a2947f}
+.lot-act{display:flex;gap:8px;margin-top:11px}
+.nav-btn{flex:1;background:var(--app-brand);color:#fff;border:0;border-radius:9px;padding:9px;font-size:12.5px;
+  font-family:var(--sans);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+.wider{margin:14px 16px 0;width:calc(100% - 32px);background:var(--app-card);border:1px dashed var(--app-line);
+  border-radius:11px;padding:11px;font-size:12.5px;color:var(--app-brand);cursor:pointer;font-family:var(--sans)}
+.foot{padding:16px;font-size:10.5px;color:var(--app-muted);line-height:1.6}
+
+/* ---------- change list ---------- */
+.changes{margin-top:20px;border-top:1px solid var(--line);padding-top:4px}
+.chg{display:flex;gap:11px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line-soft);
+  padding:11px 2px;cursor:pointer;font-family:var(--sans);color:var(--ink);transition:background .15s}
+.chg:hover{background:var(--surface)}
+.chg:last-child{border-bottom:0}
+.chg-n{flex:0 0 22px;height:22px;border-radius:4px;background:var(--surface-2);color:var(--accent);
+  font-family:var(--mono);font-size:10.5px;line-height:22px;text-align:center;margin-top:1px}
+.chg-t{font-size:13.5px;line-height:1.45}
+.chg-d{font-size:12px;color:var(--muted);line-height:1.55;margin-top:2px}
+.tag{display:inline-block;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:1px 5px;
+  border-radius:3px;border:1px solid var(--line);color:var(--muted);margin-right:6px;vertical-align:1px}
+.flash{animation:fl 1.5s ease}
+@keyframes fl{0%,100%{box-shadow:0 0 0 0 rgba(138,79,40,0)}18%,62%{box-shadow:0 0 0 3px rgba(138,79,40,.42)}}
+
+/* ---------- marker study ---------- */
+.study{margin-top:56px;border-top:1px solid var(--line);padding-top:34px}
+.study h2{font-family:var(--serif);font-size:23px;margin:0 0 6px}
+.study .lede{margin-bottom:26px}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px}
+.mk{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:18px 14px 14px;text-align:center}
+.mk .stage{height:66px;display:flex;align-items:center;justify-content:center;position:relative}
+.mk .name{font-size:13px;font-weight:500;margin-top:4px}
+.mk .desc{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:3px}
+.mk.old{border-style:dashed;opacity:.85}
+.mk.old .name{color:var(--danger)}
+.demo-pin{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.flat{width:34px;height:34px;border-radius:50%;background:#8a5a34;color:#fff;font-family:var(--mono);
+  font-size:13px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;
+  box-shadow:0 3px 9px -2px rgba(30,20,10,.45)}
+.spec{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
+.spec div{background:var(--surface);border:1px solid var(--line);border-left:2px solid var(--accent);
+  border-radius:0 9px 9px 0;padding:11px 13px}
+.spec b{display:block;font-size:12.5px;margin-bottom:2px}
+.spec p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.55}
+.spec code{font-family:var(--mono);font-size:11px;color:var(--accent)}
+
+.tail{margin-top:46px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);
+  display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">改版樣稿 · 手機優先</p>
+      <h1>貪吃狗介面樣稿</h1>
+      <p class="lede">餐廳詳情與附近停車兩頁改版後的實際樣子。畫面可以直接操作——相簿可滑、地址可複製、營業時間可展開、停車卡片與地圖 marker 雙向連動。點下方任一條改動，畫面會捲到對應位置並閃示。</p>
+    </div>
+    <div class="legend">
+      <span><b>375</b> px 寬</span>
+      <span><b>LINE</b> 內建瀏覽器</span>
+      <span><b>0</b> 新增 API 成本</span>
+    </div>
+  </header>
+
+  <div class="board">
+
+    <!-- ══════════ 左頁 ══════════ -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-num">A</span>
+        <h2 class="col-title">餐廳詳情</h2>
+      </div>
+      <p class="col-sub">單欄捲動 · 章節列吸頂 · 主行動吸底</p>
+
+      <div class="device">
+        <div class="screen" id="scrA">
+          <div class="statusbar"><button class="back">← 返回</button><span>9:41</span></div>
+
+          <div class="gallery" id="a-gal">
+            <div class="rail" id="rail">
+              <div class="shot s1"><span>窯烤爐現烤</span></div>
+              <div class="shot s2"><span>店內座位</span></div>
+              <div class="shot s3"><span>瑪格麗特披薩</span></div>
+              <div class="shot s4"><span>凱薩沙拉</span></div>
+            </div>
+            <div class="counter" id="ctr">1 / 12</div>
+            <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="pad">
+            <div class="titlerow">
+              <h2 class="rname">亞盧義大利窯烤</h2>
+              <span class="hot">人氣店</span>
+            </div>
+            <div class="metaline" id="a-rate">
+              <span class="score"><em>★</em> 4.2</span>
+              <span class="dot-sep"></span><span>386 則</span>
+              <span class="dot-sep"></span><span>義式料理</span>
+              <span class="dot-sep"></span><span class="open">營業中</span>
+            </div>
+            <div class="addr" id="a-addr">
+              <span>106 台北市大安區虎嘯里基隆路二段 270 號 2 樓</span>
+              <button class="copy" id="copyBtn">複製</button>
+            </div>
+            <div class="pills" id="a-pills">
+              <b>窯烤披薩</b><b>義大利麵</b><b>適合約會</b><b>友善訂位</b><b>氣氛好</b>
+            </div>
+          </div>
+
+          <nav class="snav" id="snav">
+            <button class="on" data-to="s-info">資訊</button>
+            <button data-to="s-dish">菜色</button>
+            <button data-to="s-word">口碑</button>
+            <button data-to="s-note">筆記</button>
+          </nav>
+
+          <div class="sect" id="s-info">
+            <h3>基本資訊</h3>
+            <div class="card kv">
+              <div class="kv-row" id="a-hours">
+                <span class="kv-ico"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 10.6V6h-2v7.4l5 3 1-1.7-4-2.1Z"/></svg></span>
+                <div class="kv-b">
+                  <div class="kv-k">營業時間</div>
+                  <button class="acc" id="accBtn" aria-expanded="false">
+                    <span>今天 11:00–22:00</span><span class="chev">›</span>
+                  </button>
+                  <div class="hours" id="hoursBox">
+                    <div class="today"><span>週五</span><span>11:00–22:00</span></div>
+                    <div><span>週六</span><span>11:00–22:30</span></div>
+                    <div><span>週日</span><span>11:00–22:00</span></div>
+                    <div><span>週一</span><span>公休</span></div>
+                    <div><span>週二 – 週四</span><span>11:00–22:00</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="kv-row">
+                <span class="kv-ico"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2 11 11 0 0 0 3.5.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .6 3.5 1 1 0 0 1-.3 1l-2.2 2.3Z"/></svg></span>
+                <div class="kv-b">
+                  <div class="kv-k">電話</div>
+                  <div class="kv-v"><a href="tel:0227521234">02-2752-1234</a></div>
+                </div>
+              </div>
+              <div class="kv-row">
+                <span class="kv-ico"><svg viewBox="0 0 24 24"><path d="M11 3c-1.7 0-3 1.3-3 3v15h2v-8h2V6c0-1.7-1.3-3-3-3Zm8 0v8c0 1.7-1.3 3-3 3v7h-2V3h2v8h1V3h2Z"/></svg></span>
+                <div class="kv-b">
+                  <div class="kv-k">餐廳類型</div>
+                  <div class="kv-v">義式料理 · 窯烤披薩</div>
+                </div>
+              </div>
+              <div class="kv-row">
+                <span class="kv-ico"><svg viewBox="0 0 24 24"><path d="M3.9 12a5 5 0 0 1 5-5h3v2h-3a3 3 0 0 0 0 6h3v2h-3a5 5 0 0 1-5-5Zm4 1v-2h8v2h-8Zm7-6h3a5 5 0 1 1 0 10h-3v-2h3a3 3 0 1 0 0-6h-3V7Z"/></svg></span>
+                <div class="kv-b">
+                  <div class="kv-k">官方連結</div>
+                  <div class="kv-v"><a href="#" onclick="return false">Instagram @yalu.pizza</a></div>
+                </div>
+              </div>
+            </div>
+            <p class="disclaim" style="margin-top:9px">價格區間與付款方式這家店沒有資料，整列不渲染——不顯示「不知道」。</p>
+          </div>
+
+          <div class="sect" id="s-dish">
+            <h3>網友常提到的餐點 <small>NO PRICE</small></h3>
+            <div class="dishrow">
+              <b class="top">瑪格麗特披薩</b><b class="top">松露野菇披薩</b><b>奶油培根義大利麵</b><b>凱薩沙拉</b><b>提拉米蘇</b>
+            </div>
+            <p class="disclaim">來自貼文與評論提及次數。不標價格——Google 與 IG 都沒有可信的菜單價格來源。</p>
+          </div>
+
+          <div class="sect" id="s-word">
+            <h3>Google 口碑</h3>
+            <div class="quote" >
+              以道地義式窯烤披薩聞名，使用義大利進口麵粉與新鮮食材，經由傳統石窯烘烤，外皮酥脆帶焦香、內餡濕潤多汁。
+              <span class="src">GOOGLE 評論摘要 · 已在 detail_json，無需再生成</span>
+            </div>
+          </div>
+
+          <div class="sect" id="s-note">
+            <h3>貪吃狗筆記</h3>
+            <div class="note">
+              <p>週五晚上去不用等位。松露野菇披薩的菇味很足，餅皮邊緣氣泡烤得漂亮。兩個人點一披薩一麵剛好。</p>
+              <div class="from"><span class="ig"></span><span>來源：IG @eateat_bao5252 · 2026/03/01</span></div>
+            </div>
+          </div>
+
+          <div class="ctabar">
+            <button class="cta" id="navCta">
+              <svg viewBox="0 0 24 24" style="width:17px;height:17px;fill:currentColor"><path d="M12 2 2 22l10-5 10 5L12 2Z"/></svg>
+              導航前往
+            </button>
+            <button class="cta alt" id="parkCta">附近停車</button>
+            <button class="cta ghost" id="favBtn" aria-label="收藏">
+              <svg viewBox="0 0 24 24"><path d="M12 21s-8-4.9-8-10.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 3.6C20 16.1 12 21 12 21Z"/></svg>
+            </button>
+          </div>
+          <div class="toast" id="toastA"><span id="toastAT"></span><button id="undoBtn" hidden>復原</button></div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <button class="chg" data-scr="scrA" data-el="a-gal"><span class="chg-n">01</span><span><span class="chg-t">相簿可左右滑動，右上顯示 1 / 12</span><span class="chg-d"><span class="tag">操作</span>取代「查看全部照片」按鈕；首屏只載 3 張，滑到才補齊，照片 API 成本省 75%</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="a-rate"><span class="chg-n">02</span><span><span class="chg-t">星等改一行，拿掉五顆星圖示</span><span class="chg-d"><span class="tag">版面</span>4.2 分畫滿 5 星易誤讀；營業狀態只留這裡一處，不與下方重複</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="a-addr"><span class="chg-n">03</span><span><span class="chg-t">複製地址有成功回饋</span><span class="chg-d"><span class="tag">操作</span>按鈕變勾 + toast，不再是點了沒反應</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="a-pills"><span class="chg-n">04</span><span><span class="chg-t">標籤改無邊框樣式</span><span class="chg-d"><span class="tag">操作</span>既然不可點，就不要長得像可點的按鈕</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="snav"><span class="chg-n">05</span><span><span class="chg-t">Tabs 改成吸頂錨點捲動</span><span class="chg-d"><span class="tag">操作</span>窄螢幕不橫向溢出；捲動時自動標示所在章節</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="a-hours"><span class="chg-n">06</span><span><span class="chg-t">營業時間預設只顯示今天</span><span class="chg-d"><span class="tag">操作</span>點擊展開本週，取代現在整週攤開的 hours-table</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="s-dish"><span class="chg-n">07</span><span><span class="chg-t">熱門菜色不掛價格</span><span class="chg-d"><span class="tag">內容</span>沒有可信來源就不編價格，改成提及頻率</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="s-note"><span class="chg-n">09</span><span><span class="chg-t">保留「貪吃狗筆記」</span><span class="chg-d"><span class="tag">內容</span>使用者自己的評語與來源貼文是差異化，不能為了像 Google 商家頁而砍掉</span></span></button>
+        <button class="chg" data-scr="scrA" data-el="navCta"><span class="chg-n">10</span><span><span class="chg-t">吸底主行動改成「導航前往」</span><span class="chg-d"><span class="tag">導覽</span>停車降為次要按鈕，三個停車入口收斂成這一個</span></span></button>
+      </div>
+    </section>
+
+    <!-- ══════════ 右頁 ══════════ -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-num">B</span>
+        <h2 class="col-title">附近停車</h2>
+      </div>
+      <p class="col-sub">車種圖示 + 編號 badge · 清單與地圖雙向連動</p>
+
+      <div class="device">
+        <div class="screen" id="scrB">
+          <div class="statusbar"><button class="back">← 返回餐廳</button><span>9:41</span></div>
+
+          <div class="rhead" id="b-head">
+            <span class="rthumb"></span>
+            <div>
+              <div class="n">亞盧義大利窯烤</div>
+              <div class="m">★ 4.2 · 基隆路二段 270 號</div>
+            </div>
+            <button class="go">詳情</button>
+          </div>
+
+          <div class="chips" id="b-chips">
+            <button class="chip on" data-f="all">全部 4</button>
+            <button class="chip" data-f="car">汽車 4</button>
+            <button class="chip" data-f="moto">機車 1</button>
+            <button class="chip" disabled>室外 0</button>
+          </div>
+
+          <div class="maptop">
+            <b>地圖</b>
+            <button id="mapToggle">收合</button>
+          </div>
+
+          <div class="mapbox" id="b-map">
+            <svg class="base" viewBox="0 0 320 228" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="320" height="228" fill="#eef1ea"/>
+              <rect x="8" y="12" width="96" height="66" rx="5" fill="#dde7d6"/>
+              <text x="24" y="50" font-size="8" fill="#9aa694" font-family="sans-serif">大安森林公園</text>
+              <g stroke="#ffffff" stroke-linecap="round">
+                <path d="M0 96 H320" stroke-width="13"/><path d="M0 172 H320" stroke-width="9"/>
+                <path d="M74 0 V228" stroke-width="11"/><path d="M196 0 V228" stroke-width="9"/>
+                <path d="M266 0 V228" stroke-width="7"/><path d="M0 42 H320" stroke-width="6"/>
+                <path d="M128 96 L168 228" stroke-width="6"/>
+              </g>
+              <g stroke="#e3e6de" stroke-width="2">
+                <path d="M0 132 H320"/><path d="M34 42 V228"/><path d="M232 0 V228"/><path d="M0 204 H320"/>
+              </g>
+              <text x="200" y="92" font-size="7.5" fill="#a9b2a2" font-family="sans-serif">復興南路</text>
+              <text x="240" y="168" font-size="7.5" fill="#a9b2a2" font-family="sans-serif">和平東路</text>
+            </svg>
+
+            <button class="pin rest" style="left:46%;top:56%" aria-label="亞盧義大利窯烤（目的地）" disabled>
+              <span class="body"><svg viewBox="0 0 24 24"><path d="M11 3c-1.7 0-3 1.3-3 3v15h2v-8h2V6c0-1.7-1.3-3-3-3Zm8 0v8c0 1.7-1.3 3-3 3v7h-2V3h2v8h1V3h2Z"/></svg></span>
+              <span class="lab">亞盧義大利窯烤</span>
+            </button>
+
+            <button class="pin mixed" data-i="0" style="left:23%;top:28%" aria-label="第 1 個，蔷楹停車場，汽機車皆可">
+              <span class="tip">蔷楹停車場</span>
+              <span class="body"><svg viewBox="0 0 24 24"><path d="M12 3c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9Zm1 5H9v10h2v-3h2.5a3.5 3.5 0 0 0 0-7H11v2h2.5a1.5 1.5 0 0 1 0 3H11V8Z"/></svg><span class="badge">1</span></span>
+            </button>
+            <button class="pin car" data-i="1" style="left:60%;top:24%" aria-label="第 2 個，京厓停車場，汽車">
+              <span class="tip">京厓停車場</span>
+              <span class="body"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span class="badge">2</span></span>
+            </button>
+            <button class="pin car" data-i="2" style="left:76%;top:46%" aria-label="第 3 個，樂聲停車場，汽車">
+              <span class="tip">樂聲停車場</span>
+              <span class="body"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span class="badge">3</span></span>
+            </button>
+            <button class="pin car" data-i="3" style="left:64%;top:74%" aria-label="第 4 個，嘉興公園地下停車場，汽車">
+              <span class="tip">嘉興公園地下停車場</span>
+              <span class="body"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span class="badge">4</span></span>
+            </button>
+          </div>
+
+          <div class="lots" id="b-lots">
+            <button class="lot" data-i="0">
+              <div class="lot-top">
+                <span class="lot-n">1</span>
+                <div><div class="lot-name">蔷楹停車場</div><div class="lot-walk">157 公尺 · 步行約 2 分鐘</div></div>
+                <span class="lot-kind k-mixed">汽機車</span>
+              </div>
+              <div class="lot-fee"><span class="fee-n">$50</span><span class="fee-u">/ 小時 · 平日</span><span class="fee-hint">費率以現場為準</span></div>
+              <div class="lot-act"><span class="nav-btn">開始導航</span></div>
+            </button>
+            <button class="lot" data-i="1">
+              <div class="lot-top">
+                <span class="lot-n">2</span>
+                <div><div class="lot-name">京厓停車場</div><div class="lot-walk">187 公尺 · 步行約 2 分鐘</div></div>
+                <span class="lot-kind k-car">汽車</span>
+              </div>
+              <div class="lot-fee"><span class="fee-n">$60</span><span class="fee-u">/ 小時 · 平日</span><span class="fee-hint">費率以現場為準</span></div>
+              <div class="lot-act"><span class="nav-btn">開始導航</span></div>
+            </button>
+            <button class="lot" data-i="2">
+              <div class="lot-top">
+                <span class="lot-n">3</span>
+                <div><div class="lot-name">樂聲停車場</div><div class="lot-walk">192 公尺 · 步行約 2 分鐘</div></div>
+                <span class="lot-kind k-car">汽車</span>
+              </div>
+              <div class="lot-fee"><span class="fee-n">$50</span><span class="fee-u">/ 小時 · 平日</span><span class="fee-hint">費率以現場為準</span></div>
+              <div class="lot-act"><span class="nav-btn">開始導航</span></div>
+            </button>
+            <button class="lot" data-i="3">
+              <div class="lot-top">
+                <span class="lot-n">4</span>
+                <div><div class="lot-name">嘉興公園地下停車場</div><div class="lot-walk">251 公尺 · 步行約 3 分鐘</div></div>
+                <span class="lot-kind k-car">汽車</span>
+              </div>
+              <div class="lot-fee"><span class="fee-soft">收費</span><span class="fee-hint">這個場沒有費率資料</span></div>
+              <div class="lot-act"><span class="nav-btn">開始導航</span></div>
+            </button>
+          </div>
+
+          <button class="wider" id="widerBtn">都太遠？擴大到 1.2 公里再找一次</button>
+          <div class="foot">目前搜尋半徑 500 公尺，資料來自 OpenStreetMap。</div>
+          <div class="toast" id="toastB"><span id="toastBT"></span></div>
+        </div>
+      </div>
+
+      <div class="changes">
+        <button class="chg" data-scr="scrB" data-el="b-map"><span class="chg-n">01</span><span><span class="chg-t">marker 保留車種圖示，再加編號 badge</span><span class="chg-d"><span class="tag">圖示</span>mock 的純編號圓圈會讓「能不能停機車」在地圖上消失，而篩選器正好按車種分</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="b-map"><span class="chg-n">02</span><span><span class="chg-t">餐廳 marker 放大並加光暈</span><span class="chg-d"><span class="tag">圖示</span>42px＋外圈，z-index 最高不被停車場蓋住，也不受篩選影響</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="b-lots"><span class="chg-n">03</span><span><span class="chg-t">整張卡片可點，只留一顆「開始導航」</span><span class="chg-d"><span class="tag">操作</span>8 顆按鈕降為 4 顆；點卡片 → marker 選中並彈出名稱</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="b-chips"><span class="chg-n">04</span><span><span class="chg-t">0 筆的篩選 chip 禁用</span><span class="chg-d"><span class="tag">操作</span>虛線＋降透明度，點不下去；切換時地圖 marker 同步增減</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="b-lots"><span class="chg-n">05</span><span><span class="chg-t">費率誠實留白</span><span class="chg-d"><span class="tag">內容</span>第 4 個場沒有費率就寫「收費」，不假裝有數字；提醒貼在費率旁而非頁尾</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="widerBtn"><span class="chg-n">06</span><span><span class="chg-t">擴大搜尋改成明示操作</span><span class="chg-d"><span class="tag">操作</span>現在 500→800→1200 是自動擴張，使用者不知道看到的是哪個半徑</span></span></button>
+        <button class="chg" data-scr="scrB" data-el="b-map"><span class="chg-n">07</span><span><span class="chg-t">地圖可收合，底圖減噪</span><span class="chg-d"><span class="tag">版面</span>4 個點都在 250 公尺內，地圖資訊密度低；底圖不放商家 POI，避免和 marker 搶注意力</span></span></button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ══════════ marker study ══════════ -->
+  <section class="study">
+    <h2>地標圖示：四型系統 + 編號</h2>
+    <p class="lede">下面四個圖示的 SVG path 直接取自你現有的 <code style="font-family:var(--mono);font-size:12px">buildDivIcon()</code>，只加上編號 badge、44px 觸控框與餐廳階層。mock 的單一編號圓圈放在最右邊對照。</p>
+
+    <div class="mk-grid">
+      <div class="mk">
+        <div class="stage"><span class="demo-pin"><span class="pin rest" style="position:static;margin:0;width:auto;height:auto"><span class="body"><svg viewBox="0 0 24 24"><path d="M11 3c-1.7 0-3 1.3-3 3v15h2v-8h2V6c0-1.7-1.3-3-3-3Zm8 0v8c0 1.7-1.3 3-3 3v7h-2V3h2v8h1V3h2Z"/></svg></span></span></span></div>
+        <div class="name">餐廳（目的地）</div>
+        <div class="desc">42px · 外圈光暈 · z-index 最高 · 永遠可見</div>
+      </div>
+      <div class="mk">
+        <div class="stage"><span class="demo-pin"><span class="pin car" style="position:static;margin:0;width:auto;height:auto"><span class="body"><svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5C6.8 5.7 7.6 5 8.5 5h7c.9 0 1.7.7 2 1.5L19 11v7h-2v-2H7v2H5v-7Zm3.6-4L7.8 9h8.4l-.8-2H8.6ZM7.5 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span class="badge">2</span></span></span></span></div>
+        <div class="name">汽車停車場</div>
+        <div class="desc">34px · <code style="font-family:var(--mono);font-size:11px">--car #4d8b6f</code></div>
+      </div>
+      <div class="mk">
+        <div class="stage"><span class="demo-pin"><span class="pin moto" style="position:static;margin:0;width:auto;height:auto"><span class="body"><svg viewBox="0 0 24 24"><path d="M19 7h-3l-1-2H9v2h4l.8 1.6-2.4 4.4H9.3l-1.6-3.2H4v2h2.1l1.1 2.2A4.5 4.5 0 1 0 12 19h4a4.5 4.5 0 1 0 3-8Zm-12.5 13a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5ZM16 19a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/></svg><span class="badge">5</span></span></span></span></div>
+        <div class="name">機車停車場</div>
+        <div class="desc">34px · <code style="font-family:var(--mono);font-size:11px">--moto #d59a2f</code></div>
+      </div>
+      <div class="mk">
+        <div class="stage"><span class="demo-pin"><span class="pin mixed" style="position:static;margin:0;width:auto;height:auto"><span class="body"><svg viewBox="0 0 24 24"><path d="M12 3c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9Zm1 5H9v10h2v-3h2.5a3.5 3.5 0 0 0 0-7H11v2h2.5a1.5 1.5 0 0 1 0 3H11V8Z"/></svg><span class="badge">1</span></span></span></span></div>
+        <div class="name">汽機車皆可</div>
+        <div class="desc">34px · <code style="font-family:var(--mono);font-size:11px">--mixed #8c6fb8</code></div>
+      </div>
+      <div class="mk old">
+        <div class="stage"><span class="demo-pin"><span class="flat">1</span></span></div>
+        <div class="name">mock 的編號圓圈</div>
+        <div class="desc">車種資訊從地圖上消失，四個 marker 長得一模一樣</div>
+      </div>
+    </div>
+
+    <div class="spec">
+      <div><b>觸控目標 44px</b><p>視覺維持 34px，外層補到 <code>44×44</code>。現在的 <code>iconSize:[36,36]</code> 低於行動裝置最小目標。</p></div>
+      <div><b>編號 badge</b><p>17px 深色圓，白色 1.5px 描邊，壓在右上角。清單的編號用同一套樣式，兩邊才對得起來。</p></div>
+      <div><b>選中態</b><p>放大 1.2 倍、提升 z-index、彈出名稱標籤。現有 <code>.map-pin--active</code> 只變色，不夠明顯。</p></div>
+      <div><b>刪掉死碼</b><p><code>markerStyleForLot()</code> 定義在第 446 行但從未被呼叫，實際顏色走 CSS class。留著會誤導。</p></div>
+    </div>
+  </section>
+
+  <div class="tail">
+    <span>樣稿含 17 項改動</span><span>兩頁皆無新增 API 成本</span><span>marker path 取自現有 buildDivIcon()</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var TOTAL_SHOTS = 12;
+
+  /* ---------- A：相簿 ---------- */
+  var rail = document.getElementById("rail"), ctr = document.getElementById("ctr"),
+      dots = document.getElementById("dots");
+  if (rail) {
+    rail.addEventListener("scroll", function(){
+      var i = Math.round(rail.scrollLeft / rail.clientWidth);
+      i = Math.max(0, Math.min(3, i));
+      ctr.textContent = (i + 1) + " / " + TOTAL_SHOTS;
+      Array.prototype.forEach.call(dots.children, function(d, n){ d.classList.toggle("on", n === i); });
+    }, {passive:true});
+  }
+
+  /* ---------- A：toast ---------- */
+  var toastA = document.getElementById("toastA"), toastAT = document.getElementById("toastAT"),
+      undoBtn = document.getElementById("undoBtn"), tA;
+  function showToastA(msg, withUndo){
+    toastAT.textContent = msg;
+    undoBtn.hidden = !withUndo;
+    toastA.classList.add("show");
+    clearTimeout(tA);
+    tA = setTimeout(function(){ toastA.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- A：複製地址 ---------- */
+  var copyBtn = document.getElementById("copyBtn");
+  copyBtn.addEventListener("click", function(){
+    var text = "106 台北市大安區虎嘯里基隆路二段270號2樓";
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).catch(function(){}); }
+    copyBtn.textContent = "✓ 已複製";
+    copyBtn.classList.add("done");
+    showToastA("已複製地址", false);
+    setTimeout(function(){ copyBtn.textContent = "複製"; copyBtn.classList.remove("done"); }, 2000);
+  });
+
+  /* ---------- A：收藏樂觀更新 ---------- */
+  var favBtn = document.getElementById("favBtn");
+  favBtn.addEventListener("click", function(){
+    var on = favBtn.classList.toggle("on");
+    showToastA(on ? "已加入收藏" : "已移除收藏", on);
+  });
+  undoBtn.addEventListener("click", function(){
+    favBtn.classList.remove("on");
+    showToastA("已復原", false);
+  });
+
+  /* ---------- A：營業時間 accordion ---------- */
+  var accBtn = document.getElementById("accBtn"), hoursBox = document.getElementById("hoursBox");
+  accBtn.addEventListener("click", function(){
+    var open = accBtn.getAttribute("aria-expanded") === "true";
+    accBtn.setAttribute("aria-expanded", String(!open));
+    hoursBox.classList.toggle("show", !open);
+  });
+
+  /* ---------- A：章節列 ---------- */
+  var scrA = document.getElementById("scrA"), snav = document.getElementById("snav");
+  var navBtns = Array.prototype.slice.call(snav.querySelectorAll("button"));
+  navBtns.forEach(function(b){
+    b.addEventListener("click", function(){
+      var el = document.getElementById(b.dataset.to);
+      if (el) scrA.scrollTo({ top: el.offsetTop - 86, behavior: "smooth" });
+    });
+  });
+  scrA.addEventListener("scroll", function(){
+    var y = scrA.scrollTop + 120, cur = navBtns[0];
+    navBtns.forEach(function(b){
+      var el = document.getElementById(b.dataset.to);
+      if (el && el.offsetTop <= y) cur = b;
+    });
+    navBtns.forEach(function(b){ b.classList.toggle("on", b === cur); });
+  }, {passive:true});
+
+  document.getElementById("navCta").addEventListener("click", function(){ showToastA("開啟 Google 地圖導航…", false); });
+  document.getElementById("parkCta").addEventListener("click", function(){
+    var d = document.getElementById("scrB");
+    if (d) d.scrollIntoView({behavior:"smooth", block:"center"});
+  });
+
+  /* ---------- B：toast ---------- */
+  var toastB = document.getElementById("toastB"), toastBT = document.getElementById("toastBT"), tB;
+  function showToastB(msg){
+    toastBT.textContent = msg;
+    toastB.classList.add("show");
+    clearTimeout(tB);
+    tB = setTimeout(function(){ toastB.classList.remove("show"); }, 2400);
+  }
+
+  /* ---------- B：雙向連動 ---------- */
+  var scrB = document.getElementById("scrB"), mapBox = document.getElementById("b-map");
+  var pins = Array.prototype.slice.call(mapBox.querySelectorAll(".pin[data-i]"));
+  var lots = Array.prototype.slice.call(document.querySelectorAll("#b-lots .lot"));
+  function select(i, from){
+    pins.forEach(function(p){ p.classList.toggle("on", Number(p.dataset.i) === i); });
+    lots.forEach(function(l){ l.classList.toggle("on", Number(l.dataset.i) === i); });
+    if (from === "pin") {
+      var card = lots[i];
+      if (card) scrB.scrollTo({ top: card.offsetTop - 150, behavior: "smooth" });
+    }
+  }
+  pins.forEach(function(p){ p.addEventListener("click", function(){ select(Number(p.dataset.i), "pin"); }); });
+  lots.forEach(function(l){
+    l.addEventListener("click", function(e){
+      var i = Number(l.dataset.i);
+      if (e.target.classList.contains("nav-btn")) { showToastB("開啟導航到 " + l.querySelector(".lot-name").textContent); return; }
+      select(i, "card");
+    });
+  });
+  select(0, "init");
+
+  /* ---------- B：篩選 ---------- */
+  var KINDS = ["mixed","car","car","car"];
+  document.getElementById("b-chips").addEventListener("click", function(e){
+    var c = e.target.closest(".chip");
+    if (!c || c.disabled) return;
+    Array.prototype.forEach.call(this.children, function(x){ x.classList.toggle("on", x === c); });
+    var f = c.dataset.f;
+    [0,1,2,3].forEach(function(i){
+      var show = f === "all" || (f === "car" && KINDS[i] !== "moto") || (f === "moto" && KINDS[i] === "mixed");
+      if (lots[i]) lots[i].style.display = show ? "" : "none";
+      if (pins[i]) pins[i].style.display = show ? "" : "none";
+    });
+  });
+
+  /* ---------- B：地圖收合 / 擴大範圍 ---------- */
+  var mapToggle = document.getElementById("mapToggle");
+  mapToggle.addEventListener("click", function(){
+    var hidden = mapBox.classList.toggle("hide");
+    mapToggle.textContent = hidden ? "顯示地圖" : "收合";
+  });
+  document.getElementById("widerBtn").addEventListener("click", function(){
+    showToastB("已擴大到 1.2 公里 · 找到 9 個（多 5 個）");
+  });
+
+  /* ---------- 改動清單 → 閃示 ---------- */
+  document.querySelectorAll(".chg").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var screen = document.getElementById(btn.dataset.scr);
+      var el = document.getElementById(btn.dataset.el);
+      if (!screen || !el) return;
+      screen.closest(".device").scrollIntoView({ behavior:"smooth", block:"center" });
+      screen.scrollTo({ top: Math.max(0, el.offsetTop - 120), behavior: "smooth" });
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+    });
+  });
+})();
+</script>

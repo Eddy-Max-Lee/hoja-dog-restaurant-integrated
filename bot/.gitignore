@@ -1,0 +1,56 @@
+# 忽略常見的作業系統和編輯器檔案
+.DS_Store
+Thumbs.db
+.vscode/
+
+# 忽略 Python 環境相關
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+.pytest_cache/
+venv/
+env/
+.venv/
+
+# Eddy
+chromedriver-linux64/
+chrome-linux64/
+chromedriver
+src/chromedriver
+*.deb
+*.zip
+*.exe
+
+# Local brainstorm/mockup artifacts
+.superpowers/
+.autofix_runs/
+.autofix_state/
+.agents/
+.codex/
+.worktrees/
+bad_super_cache.json
+image/previews/
+image/圖片3.png
+image/圖片4.png
+
+
+# 忽略依賴包資料夾 (如果專案使用的話)
+node_modules/
+dist/
+build/
+
+# 忽略敏感資訊 (例如金鑰、資料庫檔案)
+config.ini
+*.key
+*.db
+.env
+
+# 您的原始規則 (不建議用於此處，但作為參考)
+# *
+# !*.py
+
+# Runtime download/lock files
+downloaded_files/
+/docs/superpowers/

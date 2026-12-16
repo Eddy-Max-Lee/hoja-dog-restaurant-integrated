@@ -1,0 +1,13 @@
+.env
+**/.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.db
+*.sqlite*
+*.log
+bot/image/previews/
+bot/downloaded_files/

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff7ec">
+  <title>貪吃狗 Markdown 文件</title>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; color: #3d3124; background: #f7f3ec; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px max(16px, calc((100vw - 1120px) / 2)); background: #fffaf2; border-bottom: 1px solid #e5dccd; }
+    header strong { margin-right: auto; }
+    button { border: 1px solid #b9a88f; border-radius: 8px; background: #fff; color: #3d3124; padding: 8px 12px; font: inherit; cursor: pointer; }
+    button[aria-pressed="true"], button.primary { color: white; background: #557a54; border-color: #557a54; }
+    main { max-width: 1120px; margin: 20px auto; padding: 0 16px; }
+    #workspace { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
+    #workspace[data-layout="horizontal"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .panel { min-width: 0; border: 1px solid #e5dccd; border-radius: 12px; background: white; overflow: hidden; }
+    .panel h2 { margin: 0; padding: 10px 14px; font-size: 14px; background: #fffaf2; border-bottom: 1px solid #eee6da; }
+    #preview, #source { min-height: 62vh; padding: 18px; overflow: auto; }
+    #source { width: 100%; resize: vertical; border: 0; outline: 0; font: 14px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
+    #preview { line-height: 1.75; overflow-wrap: anywhere; }
+    #preview pre { overflow: auto; padding: 14px; border-radius: 8px; background: #f5f2ed; }
+    #preview code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    #preview table { border-collapse: collapse; display: block; overflow-x: auto; }
+    #preview th, #preview td { border: 1px solid #d9d0c3; padding: 6px 10px; }
+    #status { min-height: 1.5em; color: #557a54; }
+    .hidden { display: none !important; }
+    @media (max-width: 760px) { #workspace[data-layout="horizontal"] { grid-template-columns: 1fr; } header { padding: 10px; } main { margin-top: 12px; padding: 0 10px; } #preview, #source { min-height: 55vh; } }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>貪吃狗 Markdown 文件</strong>
+    <button id="copy">複製 Markdown</button>
+    <button id="show-rendered" aria-pressed="true">排版預覽</button>
+    <button id="show-source" aria-pressed="false">原始 Markdown</button>
+    <button id="vertical" aria-pressed="true">上下排列</button>
+    <button id="horizontal" aria-pressed="false">左右對照</button>
+    {% if can_edit %}
+      <button id="edit">編輯</button>
+      <button id="save" class="primary hidden">儲存</button>
+      <button id="visibility">{{ '改為群組成員可看' if visibility == 'public' else '改為有連結的人可看' }}</button>
+    {% endif %}
+  </header>
+  <main>
+    <div id="workspace" data-layout="vertical">
+      <section id="preview-panel" class="panel">
+        <h2>排版預覽</h2>
+        <article id="preview"></article>
+      </section>
+      <section id="source-panel" class="panel hidden">
+        <h2>原始 Markdown</h2>
+        <textarea id="source" spellcheck="false" readonly></textarea>
+      </section>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const docId = {{ doc_id|tojson }};
+    const csrfToken = {{ csrf_token|tojson }};
+    let markdownText = {{ markdown_text|tojson }};
+    let revision = {{ revision|tojson }};
+    let visibility = {{ visibility|tojson }};
+    let editing = false;
+    const workspace = document.getElementById("workspace");
+    const preview = document.getElementById("preview");
+    const source = document.getElementById("source");
+    const previewPanel = document.getElementById("preview-panel");
+    const sourcePanel = document.getElementById("source-panel");
+    const status = document.getElementById("status");
+    const parser = window.markdownit ? window.markdownit({ html: false, linkify: true, breaks: true }) : null;
+
+    function render() {
+      source.value = markdownText;
+      if (!parser) {
+        preview.textContent = markdownText;
+        return;
+      }
+      preview.innerHTML = parser.render(markdownText);
+      preview.querySelectorAll("a").forEach((link) => {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      });
+    }
+    render();
+
+    document.getElementById("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(editing ? source.value : markdownText);
+        status.textContent = "Markdown 已複製";
+      } catch (_) {
+        sourcePanel.classList.remove("hidden");
+        source.focus();
+        source.select();
+        status.textContent = "請使用系統複製功能複製選取內容";
+      }
+    });
+    document.getElementById("show-rendered").addEventListener("click", (event) => {
+      previewPanel.classList.remove("hidden");
+      if (!editing) sourcePanel.classList.add("hidden");
+      event.currentTarget.setAttribute("aria-pressed", "true");
+      document.getElementById("show-source").setAttribute("aria-pressed", "false");
+    });
+    document.getElementById("show-source").addEventListener("click", (event) => {
+      sourcePanel.classList.remove("hidden");
+      if (!editing) previewPanel.classList.add("hidden");
+      event.currentTarget.setAttribute("aria-pressed", "true");
+      document.getElementById("show-rendered").setAttribute("aria-pressed", "false");
+    });
+    document.getElementById("vertical").addEventListener("click", (event) => {
+      workspace.dataset.layout = "vertical";
+      event.currentTarget.setAttribute("aria-pressed", "true");
+      document.getElementById("horizontal").setAttribute("aria-pressed", "false");
+    });
+    document.getElementById("horizontal").addEventListener("click", (event) => {
+      workspace.dataset.layout = "horizontal";
+      previewPanel.classList.remove("hidden");
+      sourcePanel.classList.remove("hidden");
+      event.currentTarget.setAttribute("aria-pressed", "true");
+      document.getElementById("vertical").setAttribute("aria-pressed", "false");
+    });
+
+    const editButton = document.getElementById("edit");
+    if (editButton) {
+      const saveButton = document.getElementById("save");
+      const visibilityButton = document.getElementById("visibility");
+      editButton.addEventListener("click", () => {
+        editing = true;
+        source.readOnly = false;
+        previewPanel.classList.remove("hidden");
+        sourcePanel.classList.remove("hidden");
+        editButton.classList.add("hidden");
+        saveButton.classList.remove("hidden");
+        source.addEventListener("input", () => {
+          markdownText = source.value;
+          if (parser) {
+            preview.innerHTML = parser.render(markdownText);
+            preview.querySelectorAll("a").forEach((link) => {
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+            });
+          } else {
+            preview.textContent = markdownText;
+          }
+        });
+      });
+      saveButton.addEventListener("click", async () => {
+        saveButton.disabled = true;
+        status.textContent = "儲存中…";
+        try {
+          const response = await fetch(fdUrl(`/u/api/docs/${encodeURIComponent(docId)}`), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ markdown: source.value, visibility, revision }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "儲存失敗");
+          markdownText = source.value;
+          revision = result.revision;
+          render();
+          status.textContent = "已儲存";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+      visibilityButton.addEventListener("click", async () => {
+        const nextVisibility = visibility === "public" ? "group" : "public";
+        try {
+          const response = await fetch(fdUrl(`/u/api/docs/${encodeURIComponent(docId)}`), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ visibility: nextVisibility, markdown: source.value, revision }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "分享設定更新失敗");
+          visibility = result.visibility;
+          revision = result.revision;
+          visibilityButton.textContent = visibility === "public" ? "改為群組成員可看" : "改為有連結的人可看";
+          status.textContent = visibility === "public" ? "持有連結的人現在可以查看" : "已限制為原群組成員查看";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

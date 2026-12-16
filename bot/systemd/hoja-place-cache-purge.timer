@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily cleanup of expired Hoja provider cache rows
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=hoja-place-cache-purge.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+Flask
+line-bot-sdk
+selenium
+beautifulsoup4
+lxml
+googlemaps
+openai
+google-generativeai
+psycopg2-binary
+ipython
+youtube-transcript-api

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="280" viewBox="0 0 1280 280" role="img" aria-labelledby="title desc">
+  <title id="title">從分享連結，到打開地圖去吃</title>
+  <desc id="desc">四個步驟：在 LINE 分享連結，AI 整理店家，存入個人或群組食記，打開地圖、投票或抽籤選餐。</desc>
+  <rect width="1280" height="280" rx="24" fill="#faf6ee"/>
+  <g fill="#fffdf8" stroke="#e5d9ca" stroke-width="1.5">
+    <rect x="24" y="24" width="284" height="232" rx="20"/>
+    <rect x="340" y="24" width="284" height="232" rx="20"/>
+    <rect x="656" y="24" width="284" height="232" rx="20"/>
+    <rect x="972" y="24" width="284" height="232" rx="20"/>
+  </g>
+  <g fill="#a47d55"><path d="M316 131L327 140L316 149Z"/><path d="M632 131L643 140L632 149Z"/><path d="M948 131L959 140L948 149Z"/></g>
+  <g stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(60 59)" stroke="#557a54" fill="none"><rect width="57" height="45" rx="12" fill="#e7ecdc" stroke="none"/><path d="M15 16H42M15 25H34M15 34H27M8 45L4 53L21 45"/></g>
+    <g transform="translate(376 59)" stroke="#a86a2c" fill="none"><rect width="57" height="53" rx="12" fill="#f5e7d3" stroke="none"/><path d="M17 17H42M17 27H36M17 37H31"/><path d="M43 35V47M37 41H49"/></g>
+    <g transform="translate(692 59)" stroke="#2f6e7a" fill="none"><rect width="57" height="53" rx="12" fill="#e0ecea" stroke="none"/><rect x="12" y="10" width="34" height="35" rx="4"/><path d="M21 10V45M28 22H38M28 30H38"/></g>
+    <g transform="translate(1008 59)" stroke="#9a5b2e" fill="none"><rect width="57" height="53" rx="12" fill="#f1dfd1" stroke="none"/><path d="M28 42S13 28 15 20C17 7 39 7 41 20C43 28 28 42 28 42Z"/><circle cx="28" cy="22" r="5"/></g>
+  </g>
+  <g font-family="'Noto Sans CJK TC','Microsoft JhengHei',sans-serif">
+    <g font-size="12" fill="#9b856c" font-weight="700" letter-spacing="2"><text x="252" y="65">01</text><text x="568" y="65">02</text><text x="884" y="65">03</text><text x="1200" y="65">04</text></g>
+    <g font-size="25" fill="#3d3124" font-weight="700"><text x="60" y="157">分享連結</text><text x="376" y="157">整理店家</text><text x="692" y="157">存入食記</text><text x="1008" y="157">打開地圖去吃</text></g>
+    <g font-size="16" fill="#766653"><text x="60" y="192">社群貼文、影片、店家地圖</text><text x="60" y="218">在 LINE 留下一個想吃的靈感</text><text x="376" y="192">店名、地址、推薦餐點</text><text x="376" y="218">把零散線索變成可用的資訊</text><text x="692" y="192">自己的收藏，也能一起記</text><text x="692" y="218">為日常、聚餐或旅行留一份清單</text><text x="1008" y="192">找附近收藏、查看店家</text><text x="1008" y="218">投票或抽籤決定下一餐</text></g>
+  </g>
+</svg>

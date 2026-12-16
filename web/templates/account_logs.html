@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hoja 群組 Log</title>
+  <style>
+    :root{--bg:#efe7da;--panel:#fff7ec;--line:#c8b79f;--text:#3d3124;--sub:#6a5a45;--green:#557a54;--green2:#8bb089;--warn:#8b5e3c}
+    body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);margin:0;padding:14px}
+    .wrap{max-width:860px;margin:0 auto}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+    h1{margin:0 0 8px;font-size:22px}
+    .sub{color:var(--sub);font-size:14px;margin-bottom:12px}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    button,a{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:1px solid #8b6a4d;background:#f7f1e7;color:#5f4d38;cursor:pointer;text-decoration:none}
+    button.primary{background:linear-gradient(135deg,var(--green2),var(--green));border-color:#4f6b4f;color:#f4f8f0}
+    .log-list{display:grid;gap:10px}
+    .log-item{background:#fffaf2;border:1px solid var(--line);border-radius:10px;padding:12px}
+    .log-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+    .tag{display:inline-flex;padding:2px 8px;border-radius:999px;background:#ece1cf;color:#5e4d39;font-size:12px}
+    .status-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.02em}
+    .status-fail{background:#fde8e8;color:#b42318}
+    .status-success{background:#e8f5e9;color:#18794e}
+    .status-other{background:#eceff1;color:#455a64}
+    .meta{color:var(--sub);font-size:13px}
+    .msg{font-weight:700;margin:6px 0}
+    .detail{color:var(--sub);font-size:13px;word-break:break-word}
+    .empty{color:var(--sub);padding:20px 0;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>群組 Log</h1>
+      <div class="sub">查看你有關聯的聊天室與食記事件，包含收到連結、解析結果、成功寫入，以及群組中的靜默失敗紀錄。</div>
+      <div class="toolbar">
+        <button class="primary" id="refresh-btn" type="button">重新整理</button>
+        <a id="back-link" href="#">回帳號頁</a>
+      </div>
+      <div id="log-list" class="log-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const lineUserId = {{ line_user_id | tojson }};
+
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function labelFor(log) {
+      const parts = [];
+      if (log.chat_type === 'group') {
+        parts.push(log.chat_name || log.chat_group_id || '群組');
+      } else {
+        parts.push('個人');
+      }
+      if (log.platform) parts.push(log.platform);
+      if (log.event_type) parts.push(log.event_type);
+      if (log.status) parts.push(log.status);
+      return parts;
+    }
+
+    function statusBadge(log) {
+      const status = String(log.status || '').toLowerCase();
+      if (status === 'failed') {
+        return '<span class="status-pill status-fail">✖ FAIL</span>';
+      }
+      if (status === 'success') {
+        return '<span class="status-pill status-success">SUCCESS</span>';
+      }
+      return `<span class="status-pill status-other">${esc((log.status || 'INFO').toUpperCase())}</span>`;
+    }
+
+    function renderLogs(logs) {
+      const root = document.getElementById('log-list');
+      if (!root) return;
+      if (!Array.isArray(logs) || logs.length === 0) {
+        root.innerHTML = '<div class="empty">目前還沒有可顯示的 log。</div>';
+        return;
+      }
+
+      root.innerHTML = logs.map((log) => {
+        const detail = [];
+        if (log.notebook_id) detail.push(`食記：${esc(log.notebook_id)}`);
+        if (log.source_url) detail.push(`連結：<a href="${esc(log.source_url)}" target="_blank" rel="noreferrer">${esc(log.source_url)}</a>`);
+        if (log.detail && log.detail.shop_name) detail.push(`店家：${esc(log.detail.shop_name)}`);
+        if (log.detail && log.detail.shop_address) detail.push(`地址：${esc(log.detail.shop_address)}`);
+        if (log.detail && log.detail.stage) detail.push(`失敗階段：${esc(log.detail.stage)}`);
+        if (log.detail && log.detail.reason) detail.push(`詳細原因：${esc(log.detail.reason)}`);
+        if (log.detail && log.detail.suggestion) detail.push(`建議處理：${esc(log.detail.suggestion)}`);
+        return `
+          <div class="log-item">
+            <div class="log-head">
+              <div>${statusBadge(log)} ${labelFor(log).map((item) => `<span class="tag">${esc(item)}</span>`).join(' ')}</div>
+              <div class="meta">${esc(log.created_at)}</div>
+            </div>
+            <div class="msg">${esc(log.message || '無訊息')}</div>
+            <div class="detail">${detail.join('<br>') || '無額外資訊'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadLogs() {
+      fetch(fdUrl(`/u/${encodeURIComponent(lineUserId)}/account/logs/data?limit=100`))
+        .then((r) => r.json())
+        .then((body) => {
+          if (!body.ok) throw new Error(body.error || '讀取 log 失敗');
+          renderLogs(body.logs || []);
+        })
+        .catch((err) => {
+          renderLogs([]);
+          alert(`❌ ${err.message}`);
+        });
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', loadLogs);
+    document.getElementById('back-link').href = fdUrl(`/u/${encodeURIComponent(lineUserId)}/account`);
+    loadLogs();
+  </script>
+</body>
+</html>

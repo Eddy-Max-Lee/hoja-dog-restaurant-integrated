@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hoja 排行榜</title>
+  <style>
+    :root{--bg:#efe7da;--panel:#fff7ec;--line:#c8b79f;--text:#3d3124;--sub:#6a5a45;--green:#557a54;--green2:#8bb089;--rank1:#a3451f;--rank2:#8b5e3c;--rank3:#665642}
+    body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);margin:0;padding:14px}
+    .card{max-width:680px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+    h1{margin:0 0 10px;font-size:20px}
+    .leaderboard-table{width:100%;border-collapse:collapse;margin-top:10px}
+    .leaderboard-table th,.leaderboard-table td{padding:8px;text-align:left;border-bottom:1px solid var(--line)}
+    .leaderboard-table th{background:var(--bg);color:var(--sub);font-size:13px}
+    .leaderboard-table tr:last-child td{border-bottom:none}
+    .rank-cell{font-weight:700;width:40px}
+    .rank-cell.rank-1{color:var(--rank1)}
+    .rank-cell.rank-2{color:var(--rank2)}
+    .rank-cell.rank-3{color:var(--rank3)}
+    .name-cell{font-weight:700}
+    .level-cell{text-align:center;width:60px}
+    .food-cell{text-align:right;width:80px}
+    .back-button{margin-top:16px;padding:8px 12px;border-radius:8px;border:1px solid #8b6a4d;background:#f7f1e7;color:#5f4d38;cursor:pointer}
+    .copyright{margin-top:16px;color:#7a6a56;font-size:12px;text-align:center}
+    .shiba{display:inline-flex;align-items:center;gap:2px;}
+    .shiba .head,.shiba .tail,.shiba .body{height:18px;background:#fff;border:1px solid #ddd;border-radius:6px}
+    .shiba .head{width:20px}
+    .shiba .tail{width:14px}
+    .shiba .body{width:14px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🏆 Hoja 等級排行榜</h1>
+    <div id="leaderboard-list">
+      <!-- Leaderboard data will be rendered here -->
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>排名</th>
+            <th>用戶名稱</th>
+            <th style="text-align:center;">等級</th>
+            <th style="text-align:right;">食物分數</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboard-tbody"></tbody>
+      </table>
+    </div>
+    <button id="back-btn" class="back-button">回帳號管理</button>
+    <div class="copyright">CopyRight@Hojadog</div>
+  </div>
+
+  <script>
+    const lineUserId = {{ line_user_id | tojson }};
+
+    function renderShiba(level){
+      const el = document.createElement('span');
+      el.className = 'shiba';
+      const head=document.createElement('div'); head.className='head';
+      const tail=document.createElement('div'); tail.className='tail';
+      el.appendChild(head);
+      for(let i=1;i<level;i++){ const b=document.createElement('div'); b.className='body'; el.appendChild(b); }
+      el.appendChild(tail);
+      return el;
+    }
+
+    function loadLeaderboard(){
+      fetch(fdUrl('/api/leaderboard'))
+        .then(r=>r.json())
+        .then(data=>{
+          if(!data.ok) throw new Error(data.error || '讀取排行榜失敗');
+          const tbody = document.getElementById('leaderboard-tbody');
+          tbody.innerHTML = '';
+          data.leaderboard.forEach((user, index)=>{
+            const tr = document.createElement('tr');
+            const rankTd = document.createElement('td');
+            rankTd.className = 'rank-cell';
+            if(index === 0) rankTd.classList.add('rank-1');
+            else if(index === 1) rankTd.classList.add('rank-2');
+            else if(index === 2) rankTd.classList.add('rank-3');
+            rankTd.textContent = index + 1;
+
+            const nameTd = document.createElement('td');
+            nameTd.className = 'name-cell';
+            nameTd.textContent = user.display_name;
+
+            const levelTd = document.createElement('td');
+            levelTd.className = 'level-cell';
+            levelTd.textContent = `Lv.${user.hoja_level}`;
+            levelTd.appendChild(renderShiba(user.hoja_level));
+
+            const foodTd = document.createElement('td');
+            foodTd.className = 'food-cell';
+            foodTd.textContent = user.dog_food;
+
+            tr.appendChild(rankTd);
+            tr.appendChild(nameTd);
+            tr.appendChild(levelTd);
+            tr.appendChild(foodTd);
+            tbody.appendChild(tr);
+          });
+        })
+        .catch(e=>{
+          const tbody = document.getElementById('leaderboard-tbody');
+          tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--sub);">❌ 載入排行榜失敗: ${e.message}</td></tr>`;
+          console.error('Error loading leaderboard:', e);
+        });
+    }
+
+    document.getElementById('back-btn').addEventListener('click',()=> location.href=fdUrl(`/u/${encodeURIComponent(lineUserId)}/account`));
+
+    window.onload = loadLeaderboard;
+  </script>
+</body>
+</html>

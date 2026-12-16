@@ -1,0 +1,24 @@
+[Unit]
+Description=Hoja Codex Autofix Agent
+After=network-online.target hoja_recorder.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/code/hoja_dog_integrated/bot
+ExecStart=/usr/bin/python3 /code/hoja_dog_integrated/bot/scripts/hoja_autofix_agent.py --loop --interval-seconds 60
+Restart=always
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/root
+Environment=PATH=/root/.vscode-server/extensions/openai.chatgpt-26.721.41059-linux-x64/bin/linux-x86_64:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# The agent may edit only the Hoja repository. It can still call systemctl
+# restart through sudo, but normal filesystem writes are scoped to this repo.
+ProtectSystem=strict
+ReadWritePaths=/code/hoja_dog_integrated/bot
+ReadOnlyPaths=/etc /usr /bin /sbin /lib /lib64
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

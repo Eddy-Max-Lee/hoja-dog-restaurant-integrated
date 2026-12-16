@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>貪吃狗投票</title>
+  <style>
+    :root {
+      --bg: #f7efe3;
+      --panel: #fffdf8;
+      --line: #e8e5de;
+      --text: #22170f;
+      --sub: #9f9ea5;
+      --accent: #09b44d;
+      --accent-dark: #0a9542;
+      --accent-soft: #edf8f0;
+      --danger: #f26a5b;
+      --muted-btn: #7883a1;
+      --card-shadow: 0 14px 32px rgba(56, 38, 18, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; min-height: 100%; background: linear-gradient(180deg, #fbf6ee, #f4e6d3 55%, #efddc7); }
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", sans-serif;
+      color: var(--text);
+    }
+    button, input {
+      font: inherit;
+    }
+    .app {
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .screen {
+      min-height: 100vh;
+      padding-top: calc(env(safe-area-inset-top) + 12px);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+      background: rgba(255, 253, 248, 0.92);
+    }
+    .screen.hidden { display: none; }
+    .hidden { display: none !important; }
+    .nav {
+      display: grid;
+      grid-template-columns: 52px 1fr 52px;
+      align-items: center;
+      padding: 12px 16px 8px;
+      position: sticky;
+      top: 0;
+      background: rgba(255, 253, 248, 0.96);
+      z-index: 30;
+      backdrop-filter: blur(18px);
+    }
+    .nav-title {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: 1.6rem;
+      cursor: pointer;
+    }
+    .nav-left {
+      justify-self: start;
+    }
+    .nav-right {
+      justify-self: end;
+    }
+    .content {
+      padding: 0 0 18px;
+    }
+    .section-label {
+      margin: 12px 0 0;
+      padding: 12px 16px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #7a746d;
+      background: rgba(0,0,0,0.03);
+      border-top: 1px solid rgba(0,0,0,0.04);
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+    .poll-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding: 22px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .poll-row-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .poll-row-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: var(--sub);
+      font-size: 0.95rem;
+    }
+    .poll-row-summary {
+      margin-top: 10px;
+      color: #8b867f;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .poll-row-tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 3px 10px;
+      background: rgba(0, 0, 0, 0.08);
+      color: #7e7770;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+    .danger-text {
+      color: var(--danger);
+      font-weight: 700;
+    }
+    .closed-text {
+      color: #7b776f;
+      font-weight: 700;
+    }
+    .outline-btn {
+      min-width: 92px;
+      height: 56px;
+      border: 2px solid #ece8e0;
+      border-radius: 2px;
+      background: #fff;
+      color: #2e2a26;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .floating-add {
+      position: fixed;
+      right: 26px;
+      bottom: calc(env(safe-area-inset-bottom) + 28px);
+      width: 74px;
+      height: 74px;
+      border: none;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #1ed95f, var(--accent));
+      color: #fff;
+      font-size: 3rem;
+      line-height: 1;
+      box-shadow: 0 16px 32px rgba(9, 180, 77, 0.3);
+      cursor: pointer;
+      z-index: 40;
+    }
+    .detail-hero {
+      padding: 18px 24px 6px;
+      text-align: center;
+      position: relative;
+    }
+    .hero-menu-wrap {
+      position: absolute;
+      right: 14px;
+      top: 4px;
+    }
+    .hero-menu-btn {
+      color: #c5c5cb;
+      font-size: 2rem;
+    }
+    .hero-menu {
+      position: absolute;
+      top: calc(100% - 6px);
+      right: 0;
+      width: 176px;
+      background: #fff;
+      border: 2px solid #ece8e0;
+      box-shadow: var(--card-shadow);
+      z-index: 35;
+    }
+    .hero-menu.hidden { display: none; }
+    .hero-menu button {
+      width: 100%;
+      padding: 18px 18px;
+      text-align: left;
+      background: #fff;
+      border: none;
+      border-bottom: 1px solid #efede7;
+      font-size: 1rem;
+      color: #1c8df2;
+      cursor: pointer;
+    }
+    .hero-menu button:last-child {
+      border-bottom: none;
+    }
+    .deadline-main {
+      color: var(--danger);
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin-top: 8px;
+    }
+    .detail-title {
+      margin: 4px 0 0;
+      font-size: 2.2rem;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+    }
+    .creator-line {
+      margin: 10px 0 0;
+      color: #b1afb6;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 18px 16px;
+      color: #aba9b0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .loudspeaker {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .loudspeaker-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid #ece8e0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #d0d0d5;
+      font-size: 1.15rem;
+    }
+    .option-row {
+      padding: 18px 16px 16px;
+      border-top: 1px solid #f0ede7;
+      background: var(--panel);
+    }
+    .option-main {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .option-radio {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid #ece8e0;
+      background: #fff;
+      position: relative;
+      cursor: pointer;
+    }
+    .option-radio::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
+      transform: scale(0.7);
+      transition: 0.16s ease;
+    }
+    .option-row.selected .option-radio::after {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .option-row.closed .option-radio {
+      cursor: default;
+      pointer-events: none;
+      background: #faf9f6;
+    }
+    .option-row.closed .option-copy {
+      cursor: default;
+    }
+    .option-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+    .option-title-sub {
+      margin-top: 6px;
+      font-size: 0.9rem;
+      color: #8e8d95;
+      line-height: 1.55;
+    }
+    .option-count {
+      color: #8f8f99;
+      font-size: 0.95rem;
+      font-weight: 800;
+      min-width: 28px;
+      text-align: right;
+    }
+    .progress-track {
+      margin: 10px 0 0 56px;
+      height: 12px;
+      background: #f3f2ee;
+      overflow: hidden;
+    }
+    .progress-track > span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #d6efdc, var(--accent));
+      width: 0;
+    }
+    .option-tools {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      margin-left: 56px;
+    }
+    .conflict-tag {
+      border: 1px solid #f3c1b8;
+      background: #fff8df;
+      color: #9d6a00;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .conflict-tag::before {
+      content: "⚠ ";
+    }
+    .tiny-btn {
+      border: 1px solid #ebe6dc;
+      background: #fff;
+      color: #8b877f;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .named-voters {
+      margin: 8px 0 0 56px;
+      color: #9a958c;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    .winner-map {
+      margin: 18px 16px 0;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: var(--card-shadow);
+    }
+    .winner-map.hidden { display: none; }
+    .winner-map-head {
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      border-bottom: 1px solid #f1ede7;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+    #winner-map {
+      min-height: 190px;
+      width: 100%;
+    }
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px);
+      background: rgba(255, 253, 248, 0.98);
+      backdrop-filter: blur(16px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      z-index: 32;
+    }
+    .bottom-btn {
+      height: 68px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .bottom-btn.muted {
+      background: var(--muted-btn);
+      color: #fff;
+    }
+    .bottom-btn.primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .bottom-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .editor-body {
+      background: #fff;
+      min-height: calc(100vh - 220px);
+    }
+    .editor-group {
+      border-top: 1px solid #efede7;
+      padding: 14px 0;
+    }
+    .editor-section-title {
+      margin: 4px 16px 12px;
+      color: #756750;
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .editor-input-row {
+      display: grid;
+      grid-template-columns: 50px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 72px;
+      padding: 0 16px;
+      border-bottom: 1px solid #f2efe9;
+    }
+    .editor-num {
+      color: #5b5c66;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .editor-text-input {
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 1.05rem;
+      color: #2b241b;
+      width: 100%;
+    }
+    .editor-text-input::placeholder {
+      color: #d1d0d4;
+    }
+    .option-info-dot {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #ededf0;
+      color: #fff;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .editor-remove-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #f2efea;
+      color: #9d8a79;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .settings-sheet {
+      padding: 16px 16px 0;
+      background: #fbfaf7;
+    }
+    .setting-row {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 12px 0;
+    }
+    .setting-indicator {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid #ece8e0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: transparent;
+      background: #fff;
+    }
+    .setting-row.active .setting-indicator {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .setting-row.static .setting-indicator {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .setting-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #252a35;
+      margin-bottom: 6px;
+    }
+    .setting-value {
+      font-size: 0.95rem;
+      color: #1f1f25;
+      font-weight: 700;
+    }
+    .setting-note {
+      color: #9c9aa0;
+      font-size: 0.88rem;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+    .picker-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .picker-chip {
+      border: 1px solid #e8e2d8;
+      background: #fff;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .picker-chip.active {
+      background: var(--accent-soft);
+      border-color: #a8d9bb;
+      color: var(--accent-dark);
+      font-weight: 800;
+    }
+    .editor-actions {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px);
+      background: rgba(255, 253, 248, 0.98);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      z-index: 33;
+    }
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      box-shadow: 0 -12px 32px rgba(0,0,0,0.12);
+      transform: translateY(110%);
+      transition: transform 0.22s ease;
+      z-index: 50;
+      max-height: 78vh;
+      overflow: auto;
+    }
+    .sheet.show { transform: translateY(0); }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 24, 17, 0.26);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 49;
+    }
+    .sheet-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sheet-head {
+      padding: 16px;
+      font-weight: 800;
+      border-bottom: 1px solid #f0ede7;
+    }
+    .sheet-links {
+      display: grid;
+      gap: 10px;
+      padding: 14px 16px 22px;
+    }
+    .sheet-form {
+      display: grid;
+      gap: 12px;
+      padding: 14px 16px 22px;
+    }
+    .sheet-form label {
+      display: grid;
+      gap: 6px;
+      color: #615b54;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .sheet-form input,
+    .sheet-form textarea {
+      width: 100%;
+      border: 1px solid #e7e2d8;
+      border-radius: 14px;
+      background: #fff;
+      padding: 12px 14px;
+      font: inherit;
+      color: #2b241b;
+    }
+    .sheet-form textarea {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+    .sheet-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .sheet-link {
+      border: 1px solid #ece7dd;
+      border-radius: 14px;
+      background: #fff;
+      padding: 14px 16px;
+      color: #3b332b;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .picker-sheet-list {
+      display: grid;
+      gap: 10px;
+      padding: 14px 16px 22px;
+    }
+    .picker-item {
+      padding: 12px 14px;
+      border: 1px solid #ece7dd;
+      border-radius: 16px;
+      background: #fff;
+      display: grid;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .picker-item.selected {
+      border-color: #a8d9bb;
+      background: #f4fbf6;
+    }
+    .picker-item-title {
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .picker-item-sub {
+      color: #99969b;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    .date-slot-sub {
+      color: #99969b;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      margin-top: 4px;
+    }
+    .empty-state {
+      padding: 36px 20px;
+      color: #9c9aa1;
+      text-align: center;
+      line-height: 1.7;
+    }
+    @media (min-width: 900px) {
+      .screen {
+        max-width: 540px;
+        margin: 0 auto;
+        box-shadow: var(--card-shadow);
+      }
+      .sheet, .sheet-backdrop, .floating-add, .bottom-bar, .editor-actions {
+        max-width: 540px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .sheet.show {
+        transform: translateX(-50%) translateY(0);
+      }
+      .floating-add {
+        left: calc(50% + 200px);
+        right: auto;
+      }
+      .bottom-bar, .editor-actions {
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="screen" id="list-screen">
+      <header class="nav">
+        <div></div>
+        <div class="nav-title">投票</div>
+        <button class="icon-btn nav-right" id="list-close-btn" type="button">×</button>
+      </header>
+      <div class="content">
+        <div id="poll-list-wrap"></div>
+      </div>
+      <button class="floating-add" id="create-poll-fab" type="button">+</button>
+    </section>
+
+    <section class="screen hidden" id="detail-screen">
+      <header class="nav">
+        <button class="icon-btn nav-left" id="detail-home-btn" type="button">⌂</button>
+        <div class="nav-title">投票</div>
+        <button class="icon-btn nav-right" id="detail-close-btn" type="button">×</button>
+      </header>
+      <div class="detail-hero">
+        <div class="hero-menu-wrap">
+          <button class="icon-btn hero-menu-btn" id="detail-menu-btn" type="button">⋮</button>
+          <div class="hero-menu hidden" id="detail-menu">
+            <button type="button" id="detail-edit-btn">編輯</button>
+            <button type="button" id="detail-share-btn">分享至聊天室</button>
+          </div>
+        </div>
+        <div class="deadline-main" id="detail-deadline-main">剩下 2 天</div>
+        <h1 class="detail-title" id="detail-title">投票</h1>
+        <div class="creator-line" id="detail-creator">建立者：Hoja</div>
+      </div>
+      <div class="stats-row">
+        <div class="loudspeaker">
+          <span class="loudspeaker-circle">📣</span>
+          <span>記名投票</span>
+        </div>
+        <div id="detail-progress-text">已有 0 人參與投票</div>
+      </div>
+      <div id="detail-date-wrap"></div>
+      <div id="detail-options-wrap"></div>
+      <div class="winner-map hidden" id="winner-map-wrap">
+        <div class="winner-map-head">
+          <span id="winner-map-title">目前熱門餐廳</span>
+          <button class="tiny-btn" id="winner-map-open-btn" type="button">打開 Google 地圖</button>
+        </div>
+        <div id="winner-map"></div>
+      </div>
+      <div class="bottom-bar">
+        <button class="bottom-btn muted" id="end-poll-btn" type="button">結束投票</button>
+        <button class="bottom-btn primary" id="submit-vote-btn" type="button" disabled>投票</button>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="editor-screen">
+      <header class="nav">
+        <button class="icon-btn nav-left" id="editor-back-btn" type="button">‹</button>
+        <div class="nav-title">編輯投票內容</div>
+        <button class="icon-btn nav-right" id="editor-close-btn" type="button">×</button>
+      </header>
+      <div class="editor-body">
+        <div class="editor-group" id="editor-general-panel">
+          <div class="editor-section-title">投票標題與餐廳選項</div>
+          <div class="editor-input-row">
+            <div class="editor-num">標題</div>
+            <input id="editor-title-input" class="editor-text-input" placeholder="今晚吃哪間？">
+            <div></div>
+          </div>
+          <div id="editor-option-list"></div>
+          <div class="editor-input-row">
+            <div class="editor-num">＋</div>
+            <button class="editor-text-input" id="pick-candidates-btn" style="text-align:left;color:#b3b2b8;background:transparent;cursor:pointer" type="button">從目前食記加入餐廳</button>
+            <div></div>
+          </div>
+          <div class="editor-input-row">
+            <div class="editor-num">＋</div>
+            <button class="editor-text-input" id="add-custom-option-btn" style="text-align:left;color:#b3b2b8;background:transparent;cursor:pointer" type="button">新增自訂選項</button>
+            <div></div>
+          </div>
+        </div>
+        <div class="editor-group" id="editor-date-panel">
+          <div class="editor-section-title">日期條件</div>
+          <div id="editor-date-list"></div>
+          <div class="editor-input-row">
+            <div class="editor-num">＋</div>
+            <button class="editor-text-input" id="add-date-slot-btn" style="text-align:left;color:#b3b2b8;background:transparent;cursor:pointer" type="button">新增日期選項</button>
+            <div></div>
+          </div>
+        </div>
+        <div class="settings-sheet">
+          <button class="setting-row static" id="setting-deadline-row" type="button">
+            <div class="setting-indicator">✓</div>
+            <div>
+              <div class="setting-title">設定結束日期</div>
+              <div class="setting-value" id="editor-deadline-value">尚未設定</div>
+              <div class="picker-grid" id="deadline-picker-wrap"></div>
+              <div class="picker-grid">
+                <input id="editor-deadline-input" class="editor-text-input" type="datetime-local" style="border:1px solid #ece8e0;border-radius:14px;padding:10px 12px;background:#fff">
+              </div>
+            </div>
+          </button>
+          <button class="setting-row active" id="setting-named-vote-row" type="button">
+            <div class="setting-indicator">✓</div>
+            <div>
+              <div class="setting-title">記名投票</div>
+              <div class="setting-note">結果頁會顯示是誰投給哪個選項。</div>
+            </div>
+          </button>
+          <button class="setting-row active" id="setting-allow-new-row" type="button">
+            <div class="setting-indicator">✓</div>
+            <div>
+              <div class="setting-title">允許新增選項</div>
+              <div class="setting-note">群組成員可在投票頁編輯候選餐廳。</div>
+            </div>
+          </button>
+        </div>
+      </div>
+      <div class="editor-actions">
+        <button class="bottom-btn muted" id="editor-cancel-btn" type="button">取消</button>
+        <button class="bottom-btn primary" id="editor-save-btn" type="button">完成</button>
+      </div>
+    </section>
+
+    <div class="sheet-backdrop" id="sheet-backdrop"></div>
+    <section class="sheet" id="option-sheet">
+      <div class="sheet-head" id="option-sheet-title">餐廳資訊</div>
+      <div class="sheet-links" id="option-sheet-links"></div>
+    </section>
+    <section class="sheet" id="picker-sheet">
+      <div class="sheet-head">從目前食記加入餐廳</div>
+      <div class="picker-sheet-list" id="picker-sheet-list"></div>
+    </section>
+    <section class="sheet" id="conflict-sheet">
+      <div class="sheet-head" id="conflict-sheet-title">衝突資訊</div>
+      <div class="sheet-links" id="conflict-sheet-links"></div>
+    </section>
+    <section class="sheet" id="custom-option-sheet">
+      <div class="sheet-head" id="custom-option-sheet-title">新增自訂選項</div>
+      <div class="sheet-form">
+        <label>
+          選項名稱
+          <input id="custom-option-title-input" type="text" placeholder="例如：公司附近隨便吃">
+        </label>
+        <label>
+          補充說明
+          <textarea id="custom-option-desc-input" placeholder="可輸入備註或一句貪吃狗總結"></textarea>
+        </label>
+        <div class="sheet-actions">
+          <button class="bottom-btn muted" id="custom-option-cancel-btn" type="button">取消</button>
+          <button class="bottom-btn primary" id="custom-option-save-btn" type="button">完成</button>
+        </div>
+      </div>
+    </section>
+    <section class="sheet" id="date-slot-sheet">
+      <div class="sheet-head" id="date-slot-sheet-title">新增日期選項</div>
+      <div class="sheet-form">
+        <div class="picker-grid">
+          <button class="picker-chip" data-date-slot-preset="breakfast" type="button">下個早餐</button>
+          <button class="picker-chip" data-date-slot-preset="lunch" type="button">下個午餐</button>
+          <button class="picker-chip" data-date-slot-preset="dinner" type="button">下個晚餐</button>
+          <button class="picker-chip" data-date-slot-preset="late" type="button">下個宵夜</button>
+        </div>
+        <label>
+          日期時間
+          <input id="date-slot-input" type="datetime-local">
+        </label>
+        <div class="sheet-actions">
+          <button class="bottom-btn muted" id="date-slot-cancel-btn" type="button">取消</button>
+          <button class="bottom-btn primary" id="date-slot-save-btn" type="button">完成</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const lineUserId = {{ line_user_id | tojson }};
+    const initialNotebookId = {{ notebook_id | tojson }};
+    const initialGroupId = {{ group_id | tojson }};
+    const mapsApiKey = {{ maps_api_key | tojson }};
+    const initialEntryMode = new URLSearchParams(window.location.search).get("entry") || "";
+    const POLL_REFRESH_MS = 12000;
+    const POLL_OPTION_SEPARATOR = "\u241f";
+
+    let notebookMeta = null;
+    let allLocations = [];
+    let activePoll = null;
+    let pollHistory = [];
+    let pendingVoteOptionId = null;
+    let pollMap = null;
+    let pollMapMarker = null;
+    let pollRefreshTimer = null;
+    let editorSelectedKeys = [];
+    let editorCustomOptions = [];
+    let editorDateSlots = [];
+    let editorSettings = { namedVote: true, allowNewOptions: true };
+    let editorDeadlineValue = "";
+    let currentInfoLocation = null;
+    let currentConflictPayload = null;
+    let pendingVoteDateSlot = null;
+    let editingDateSlot = null;
+    let editingCustomOptionKey = null;
+
+    function optionKeyOf(item) {
+      return `${String(item.title || item.shopName || "").trim()}${POLL_OPTION_SEPARATOR}${String(item.address || "").trim()}`;
+    }
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showScreen(screenId) {
+      ["list-screen", "detail-screen", "editor-screen"].forEach((id) => {
+        document.getElementById(id).classList.toggle("hidden", id !== screenId);
+      });
+      closeSheets();
+      closeDetailMenu();
+    }
+
+    function showListScreen() {
+      showScreen("list-screen");
+    }
+
+    function showDetailScreen() {
+      showScreen("detail-screen");
+      if (activePoll && activePoll.status === "open") {
+        startPollingIfNeeded();
+      } else {
+        window.clearInterval(pollRefreshTimer);
+      }
+    }
+
+    function showEditorScreen() {
+      showScreen("editor-screen");
+    }
+
+    function closeSheets() {
+      document.getElementById("sheet-backdrop").classList.remove("show");
+      document.querySelectorAll(".sheet").forEach((sheet) => sheet.classList.remove("show"));
+    }
+
+    function openSheet(sheetId) {
+      document.getElementById("sheet-backdrop").classList.add("show");
+      document.getElementById(sheetId).classList.add("show");
+    }
+
+    function getNextMealDate(kind) {
+      const now = new Date();
+      const presets = {
+        breakfast: { hour: 8, minute: 0 },
+        lunch: { hour: 12, minute: 0 },
+        dinner: { hour: 19, minute: 0 },
+        late: { hour: 22, minute: 0 },
+      };
+      const preset = presets[kind] || presets.dinner;
+      const candidate = new Date(now);
+      candidate.setHours(preset.hour, preset.minute, 0, 0);
+      if (candidate.getTime() <= now.getTime()) {
+        candidate.setDate(candidate.getDate() + 1);
+      }
+      return candidate;
+    }
+
+    function closeDetailMenu() {
+      document.getElementById("detail-menu").classList.add("hidden");
+    }
+
+    function formatDeadlineForList(deadlineAt) {
+      if (!deadlineAt) return "未設定";
+      const now = new Date();
+      const target = new Date(deadlineAt);
+      const diff = target.getTime() - now.getTime();
+      if (diff <= 0) return "已截止";
+      const days = Math.floor(diff / 86400000);
+      if (days >= 1) return `剩下${days}天`;
+      const hours = Math.max(1, Math.ceil(diff / 3600000));
+      return `剩下${hours}小時`;
+    }
+
+    function toDatetimeLocalValue(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const hour = String(date.getHours()).padStart(2, "0");
+      const minute = String(date.getMinutes()).padStart(2, "0");
+      return `${year}-${month}-${day}T${hour}:${minute}`;
+    }
+
+    function fromDatetimeLocalValue(value) {
+      const text = String(value || "").trim();
+      if (!text) return null;
+      const parsed = new Date(text);
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    function getDefaultDeadlineDate() {
+      const now = new Date();
+      const tonight = new Date(now);
+      tonight.setHours(20, 0, 0, 0);
+      if (tonight.getTime() <= now.getTime() + 15 * 60 * 1000) {
+        tonight.setHours(now.getHours() + 2);
+      }
+      return tonight;
+    }
+
+    function getContextualDefaultTitle() {
+      const hour = new Date().getHours();
+      if (hour >= 5 && hour < 10) return "早餐吃哪間？";
+      if (hour >= 10 && hour < 14) return "午餐吃哪間？";
+      if (hour >= 14 && hour < 17) return "下午茶要吃哪間？";
+      if (hour >= 17 && hour < 21) return "晚餐吃哪間？";
+      return "宵夜吃哪間？";
+    }
+
+    function parseTimeToMinutes(text) {
+      const match = String(text || "").match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return null;
+      return Number(match[1]) * 60 + Number(match[2]);
+    }
+
+    function isLocationOpenAt(location, targetDate) {
+      const structured = location && location.openingHoursStructured;
+      const periods = structured && Array.isArray(structured.periods) ? structured.periods : [];
+      if (!targetDate || periods.length === 0) return null;
+      const targetAbs = targetDate.getDay() * 1440 + targetDate.getHours() * 60 + targetDate.getMinutes();
+      const WEEK_MINUTES = 7 * 1440;
+      for (const period of periods) {
+        const openInfo = period && period.open;
+        const closeInfo = period && period.close;
+        const openDay = Number.isInteger(openInfo && openInfo.day) ? openInfo.day : null;
+        const openMinutes = parseTimeToMinutes(openInfo && openInfo.time);
+        if (openDay === null || openMinutes === null) continue;
+        let closeDay = Number.isInteger(closeInfo && closeInfo.day) ? closeInfo.day : openDay;
+        let closeMinutes = parseTimeToMinutes(closeInfo && closeInfo.time);
+        if (closeMinutes === null) {
+          closeDay = openDay;
+          closeMinutes = 24 * 60;
+        }
+        let openAbs = openDay * 1440 + openMinutes;
+        let closeAbs = closeDay * 1440 + closeMinutes;
+        if (closeAbs <= openAbs) closeAbs += WEEK_MINUTES;
+        if (
+          (targetAbs >= openAbs && targetAbs < closeAbs) ||
+          (targetAbs + WEEK_MINUTES >= openAbs && targetAbs + WEEK_MINUTES < closeAbs) ||
+          (targetAbs >= openAbs - WEEK_MINUTES && targetAbs < closeAbs - WEEK_MINUTES)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function formatDateSlotText(isoText) {
+      const date = new Date(isoText);
+      if (Number.isNaN(date.getTime())) return String(isoText || "");
+      return date.toLocaleString("zh-TW", {
+        month: "2-digit",
+        day: "2-digit",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+    }
+
+    function normalizeDateSlots(slots) {
+      const seen = new Set();
+      return (slots || [])
+        .map((slot) => {
+          const date = new Date(slot);
+          return Number.isNaN(date.getTime()) ? null : date.toISOString();
+        })
+        .filter((slot) => {
+          if (!slot || seen.has(slot)) return false;
+          seen.add(slot);
+          return true;
+        })
+        .sort();
+    }
+
+    function getConflictEntriesForLocation(location) {
+      if (!location || location.isCustomOption) return [];
+      return normalizeDateSlots(editorDateSlots).map((slot) => {
+        const at = new Date(slot);
+        const state = isLocationOpenAt(location, at);
+        if (state === false) {
+          return { label: formatDateSlotText(slot), status: "closed", text: `${formatDateSlotText(slot)} 這間餐廳判定未營業` };
+        }
+        return null;
+      }).filter(Boolean);
+    }
+
+    function findLocationByOptionKey(optionKey) {
+      return allLocations.find((item) => optionKeyOf(item) === optionKey) || null;
+    }
+
+    function buildDeadlinePresets() {
+      const wrap = document.getElementById("deadline-picker-wrap");
+      wrap.innerHTML = "";
+      const now = new Date();
+      const presets = [
+        { label: "1小時後", getDate: () => new Date(Date.now() + 60 * 60 * 1000) },
+        { label: "今晚 18:00", getDate: () => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0, 0) },
+        { label: "今晚 20:00", getDate: () => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 20, 0, 0, 0) },
+        { label: "明天中午", getDate: () => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0, 0) },
+      ];
+      presets.forEach((preset) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "picker-chip";
+        button.textContent = preset.label;
+        button.addEventListener("click", () => {
+          editorDeadlineValue = toDatetimeLocalValue(preset.getDate());
+          document.getElementById("editor-deadline-input").value = editorDeadlineValue;
+          refreshEditorDeadlineValue();
+          [...wrap.children].forEach((child) => child.classList.remove("active"));
+          button.classList.add("active");
+        });
+        wrap.appendChild(button);
+      });
+    }
+
+    function refreshEditorDeadlineValue() {
+      const target = editorDeadlineValue ? new Date(editorDeadlineValue) : getDefaultDeadlineDate();
+      document.getElementById("editor-deadline-value").textContent = `${target.getFullYear()}.${target.getMonth() + 1}.${target.getDate()}(${["日","一","二","三","四","五","六"][target.getDay()]}) | ${target.toLocaleTimeString("zh-TW", { hour: "numeric", minute: "2-digit" })}`;
+    }
+
+    function buildNotebookOpenUrl(location) {
+      if (!location || !Number.isFinite(Number(location.lat)) || !Number.isFinite(Number(location.lng))) {
+        return fdUrl(`/u/${encodeURIComponent(lineUserId)}?notebook_id=${encodeURIComponent(initialNotebookId)}&ui=v2`);
+      }
+      const qs = new URLSearchParams({
+        notebook_id: initialNotebookId,
+        lat: String(location.lat),
+        lng: String(location.lng),
+        via: "line_location",
+        ui: "v2",
+      });
+      return fdUrl(`/u/${encodeURIComponent(lineUserId)}?${qs.toString()}`);
+    }
+
+    function getCreatorLabel() {
+      return "建立者：Hoja";
+    }
+
+    function getLocationReviewText(location, fallbackOption) {
+      const parts = [
+        String((location && location.description) || "").trim(),
+        String((fallbackOption && fallbackOption.description) || "").trim(),
+      ].filter(Boolean);
+      return parts[0] || "尚無貪吃狗總結";
+    }
+
+    function summarizePollForList(poll) {
+      if (!poll) return "";
+      if (poll.status === "closed" && poll.topOption) {
+        const topVotes = Number(poll.topOption.voteCount || 0);
+        const extra = Math.max(0, Number((poll.options || []).filter((item) => item.isActive).length) - 1);
+        return `最高票 ${topVotes}/${Math.max(1, Number(poll.votedUsers || 0))}${extra ? ` 及另外 ${extra} 個選項` : ""}`;
+      }
+      if (poll.status === "closed" && Array.isArray(poll.dateOptions) && poll.dateOptions.length) {
+        const sortedDateOptions = [...poll.dateOptions].sort((a, b) => Number(b.voteCount || 0) - Number(a.voteCount || 0));
+        const winner = sortedDateOptions[0];
+        if (winner) {
+          return `熱門時段 ${formatDateSlotText(winner.dateSlot)} ${winner.voteCount}/${Math.max(1, Number(poll.votedUsers || 0))}`;
+        }
+      }
+      if (poll.status === "closed") {
+        return "投票已結束";
+      }
+      return "";
+    }
+
+    function getClosedPollTagLabel(poll) {
+      if (!poll) return "已結束";
+      if (poll.topOption) return "最高票";
+      if (Array.isArray(poll.dateOptions) && poll.dateOptions.length) return "熱門時段";
+      return "已結束";
+    }
+
+    function openPollDetailById(pollId) {
+      const target = (pollHistory || []).find((item) => String(item.pollId) === String(pollId));
+      if (!target) return;
+      activePoll = target;
+      pendingVoteOptionId = target.myVoteOptionId;
+      pendingVoteDateSlot = target.myVoteDateSlot;
+      renderDetailScreen();
+      showDetailScreen();
+    }
+
+    function renderPollList() {
+      const wrap = document.getElementById("poll-list-wrap");
+      wrap.innerHTML = "";
+      if (!pollHistory.length) {
+        wrap.innerHTML = '<div class="empty-state">目前還沒有投票紀錄。<br>右下角的綠色＋可以直接建立一輪新的餐廳投票。</div>';
+        return;
+      }
+      const openPolls = pollHistory.filter((item) => item.status === "open");
+      const closedPolls = pollHistory.filter((item) => item.status !== "open");
+      const sections = [];
+      if (openPolls.length) {
+        sections.push('<div class="section-label">開放中</div>');
+        sections.push(openPolls.map((poll) => `
+          <div class="poll-row">
+            <div>
+              <div class="poll-row-title">${escapeHtml(poll.title)}</div>
+              <div class="poll-row-meta">
+                <span>已有 ${poll.votedUsers} 人參與投票</span>
+                <span class="danger-text">${escapeHtml(formatDeadlineForList(poll.deadlineAt))}</span>
+              </div>
+            </div>
+            <button class="outline-btn" data-open-poll-id="${escapeHtml(poll.pollId)}" type="button">投票</button>
+          </div>
+        `).join(""));
+      }
+      if (closedPolls.length) {
+        sections.push('<div class="section-label">已結束</div>');
+        sections.push(closedPolls.map((poll) => `
+          <div class="poll-row">
+            <div>
+              <div class="poll-row-title">${escapeHtml(poll.title)}</div>
+              <div class="poll-row-meta">
+                <span class="poll-row-tag">${escapeHtml(getClosedPollTagLabel(poll))}</span>
+                <span>${escapeHtml(summarizePollForList(poll))}</span>
+              </div>
+              ${poll.topOption ? `<div class="poll-row-summary">${escapeHtml(poll.topOption.shopName)}</div>` : ""}
+            </div>
+            <button class="outline-btn" data-open-poll-id="${escapeHtml(poll.pollId)}" type="button">查看</button>
+          </div>
+        `).join(""));
+      }
+      wrap.innerHTML = sections.join("");
+      wrap.querySelectorAll("[data-open-poll-id]").forEach((button) => {
+        button.addEventListener("click", () => openPollDetailById(button.getAttribute("data-open-poll-id")));
+      });
+    }
+
+    function getEffectivePendingVote() {
+      const activeOptions = (activePoll?.options || []).filter((item) => item.isActive);
+      const dateOptions = Array.isArray(activePoll?.dateOptions) ? activePoll.dateOptions : [];
+      let optionId = pendingVoteOptionId || activePoll?.myVoteOptionId || null;
+      let dateSlot = pendingVoteDateSlot || activePoll?.myVoteDateSlot || null;
+      if (!optionId && activeOptions.length === 1) optionId = activeOptions[0].pollOptionId;
+      if (!dateSlot && dateOptions.length === 1) dateSlot = dateOptions[0].dateSlot;
+      return { optionId, dateSlot };
+    }
+
+    function renderDetailScreen() {
+      if (!activePoll) {
+        showListScreen();
+        return;
+      }
+      const isClosedPoll = activePoll.status !== "open";
+      document.getElementById("detail-deadline-main").textContent = formatDeadlineForList(activePoll.deadlineAt);
+      document.getElementById("detail-title").textContent = activePoll.title;
+      document.getElementById("detail-creator").textContent = getCreatorLabel();
+      document.getElementById("detail-progress-text").textContent = `已有${activePoll.votedUsers}人參與投票`;
+      document.querySelector(".stats-row .loudspeaker span:last-child").textContent = activePoll.settings && activePoll.settings.namedVote ? "記名投票" : "匿名投票";
+      document.querySelector(".hero-menu-wrap").classList.toggle("hidden", isClosedPoll);
+      document.querySelector(".bottom-bar").classList.toggle("hidden", isClosedPoll);
+      if (isClosedPoll) closeDetailMenu();
+      const effectiveVote = getEffectivePendingVote();
+      pendingVoteOptionId = effectiveVote.optionId;
+      pendingVoteDateSlot = effectiveVote.dateSlot;
+      const dateWrap = document.getElementById("detail-date-wrap");
+      dateWrap.innerHTML = "";
+      const dateOptions = Array.isArray(activePoll.dateOptions) ? activePoll.dateOptions : [];
+      if (dateOptions.length > 0) {
+        const maxDateVotes = Math.max(...dateOptions.map((item) => Number(item.voteCount || 0)), 1);
+        dateWrap.innerHTML = '<div class="section-label">日期條件</div>';
+        dateOptions.forEach((dateOption) => {
+          const selectedDate = String(dateOption.dateSlot || "") === String(pendingVoteDateSlot || "");
+          const row = document.createElement("div");
+          row.className = `option-row${selectedDate ? " selected" : ""}${isClosedPoll ? " closed" : ""}`;
+          row.innerHTML = `
+            <div class="option-main">
+              <button class="option-radio" type="button" aria-label="選擇 ${escapeHtml(formatDateSlotText(dateOption.dateSlot))}"></button>
+              <div class="option-copy">
+                <div class="option-title">${escapeHtml(formatDateSlotText(dateOption.dateSlot))}</div>
+                <div class="option-title-sub">聚餐時間條件</div>
+              </div>
+              <div class="option-count">${dateOption.voteCount}</div>
+            </div>
+            <div class="progress-track"><span style="width:${Math.max(0, (Number(dateOption.voteCount || 0) / maxDateVotes) * 100)}%"></span></div>
+            <div class="named-voters">${activePoll.settings && !activePoll.settings.namedVote ? "匿名投票結果不顯示投票名單" : (dateOption.voters && dateOption.voters.length ? `記名：${dateOption.voters.map((v) => v.displayName).join("、")}` : "目前還沒有人投這個日期")}</div>
+          `;
+          if (!isClosedPoll) {
+            row.querySelector(".option-radio").addEventListener("click", () => {
+              pendingVoteDateSlot = dateOption.dateSlot;
+              renderDetailScreen();
+            });
+            row.querySelector(".option-copy").addEventListener("click", () => {
+              pendingVoteDateSlot = dateOption.dateSlot;
+              renderDetailScreen();
+            });
+          }
+          dateWrap.appendChild(row);
+        });
+      }
+      const wrap = document.getElementById("detail-options-wrap");
+      wrap.innerHTML = "";
+      if ((activePoll.options || []).filter((item) => item.isActive).length > 0) {
+        wrap.innerHTML = '<div class="section-label">餐廳選項</div>';
+      }
+      const maxVotes = Math.max(...(activePoll.options || []).filter((item) => item.isActive).map((item) => Number(item.voteCount || 0)), 1);
+      (activePoll.options || []).filter((item) => item.isActive).forEach((option) => {
+        const selected = Number(option.pollOptionId) === Number(pendingVoteOptionId || 0);
+        const location = option.location || {};
+        const row = document.createElement("div");
+        row.className = `option-row${selected ? " selected" : ""}${isClosedPoll ? " closed" : ""}`;
+        const conflicts = getConflictEntriesForLocation(location);
+        if (conflicts.length) {
+          row.style.opacity = "0.72";
+        }
+        row.innerHTML = `
+          <div class="option-main">
+            <button class="option-radio" type="button" aria-label="選擇 ${escapeHtml(option.shopName)}"></button>
+            <div class="option-copy">
+              <div class="option-title">${escapeHtml(option.shopName)}</div>
+              <div class="option-title-sub">${escapeHtml(getLocationReviewText(location, option))}</div>
+            </div>
+            <div class="option-count">${option.voteCount}</div>
+          </div>
+          <div class="progress-track"><span style="width:${Math.max(0, (Number(option.voteCount || 0) / maxVotes) * 100)}%"></span></div>
+          <div class="option-tools">
+            ${conflicts.length ? `<button class="conflict-tag" type="button">衝突 ${conflicts.length}</button>` : ""}
+            <button class="tiny-btn" type="button">餐廳資訊</button>
+          </div>
+          <div class="named-voters">${activePoll.settings && !activePoll.settings.namedVote ? "匿名投票結果不顯示投票名單" : (option.voters && option.voters.length ? `記名：${option.voters.map((v) => v.displayName).join("、")}` : "目前還沒有人投這間")}</div>
+        `;
+        if (!isClosedPoll) {
+          row.querySelector(".option-radio").addEventListener("click", () => {
+            pendingVoteOptionId = option.pollOptionId;
+            renderDetailScreen();
+          });
+          row.querySelector(".option-copy").addEventListener("click", () => {
+            pendingVoteOptionId = option.pollOptionId;
+            renderDetailScreen();
+          });
+        }
+        row.querySelector(".tiny-btn").addEventListener("click", (event) => {
+          event.stopPropagation();
+          openOptionInfoSheet(location);
+        });
+        const conflictBtn = row.querySelector(".conflict-tag");
+        if (conflictBtn) {
+          conflictBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openConflictSheet(option.shopName, conflicts);
+          });
+        }
+        wrap.appendChild(row);
+      });
+
+      const requiresRestaurantSelection = ((activePoll.options || []).filter((item) => item.isActive).length > 1);
+      const requiresDateSelection = (dateOptions.length > 1);
+      const isVoteReady = (!requiresRestaurantSelection || !!pendingVoteOptionId) && (!requiresDateSelection || !!pendingVoteDateSlot) && activePoll.status === "open";
+      document.getElementById("submit-vote-btn").disabled = !isVoteReady;
+      document.getElementById("end-poll-btn").disabled = activePoll.status !== "open";
+      renderWinnerMap();
+    }
+
+    function renderWinnerMap() {
+      const wrap = document.getElementById("winner-map-wrap");
+      const topOption = activePoll && activePoll.topOption;
+      const location = topOption && topOption.location ? topOption.location : null;
+      if (!location || !Number.isFinite(Number(location.lat)) || !Number.isFinite(Number(location.lng))) {
+        wrap.classList.add("hidden");
+        return;
+      }
+      wrap.classList.remove("hidden");
+      document.getElementById("winner-map-title").textContent = `目前熱門：${topOption.shopName}`;
+      document.getElementById("winner-map-open-btn").onclick = () => {
+        if (location.googleUrl) window.open(location.googleUrl, "_blank", "noopener");
+      };
+      if (!mapsApiKey || !window.google || !google.maps) return;
+      if (!pollMap) {
+        pollMap = new google.maps.Map(document.getElementById("winner-map"), {
+          center: { lat: Number(location.lat), lng: Number(location.lng) },
+          zoom: 15,
+          mapTypeControl: false,
+          streetViewControl: false,
+        });
+        pollMapMarker = new google.maps.Marker({
+          map: pollMap,
+          position: { lat: Number(location.lat), lng: Number(location.lng) },
+          title: location.title || topOption.shopName || "",
+        });
+      } else {
+        const pos = { lat: Number(location.lat), lng: Number(location.lng) };
+        pollMap.setCenter(pos);
+        pollMap.setZoom(15);
+        if (pollMapMarker) {
+          pollMapMarker.setPosition(pos);
+          pollMapMarker.setTitle(location.title || topOption.shopName || "");
+        }
+      }
+    }
+
+    function renderDateSlots() {
+      const wrap = document.getElementById("editor-date-list");
+      wrap.innerHTML = "";
+      normalizeDateSlots(editorDateSlots).forEach((slot, index) => {
+        const row = document.createElement("div");
+        row.className = "editor-input-row";
+        row.innerHTML = `
+          <div class="editor-num">${index + 1}.</div>
+          <div>
+            <div class="editor-text-input">${escapeHtml(formatDateSlotText(slot))}</div>
+            <div class="date-slot-sub">會用這個時間檢查餐廳是否有營業，並顯示衝突提醒。</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="option-info-dot" type="button">✎</button>
+            <button class="editor-remove-btn" type="button">－</button>
+          </div>
+        `;
+        row.querySelector(".option-info-dot").addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          openDateSlotSheet(slot);
+        });
+        row.querySelector(".editor-remove-btn").addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          editorDateSlots = editorDateSlots.filter((item) => item !== slot);
+          renderEditorScreen();
+        });
+        wrap.appendChild(row);
+      });
+      if (!editorDateSlots.length) {
+        wrap.innerHTML = '<div class="empty-state">還沒有日期選項。<br>你可以加入早餐、午餐、晚餐或任何自訂聚餐時段，之後系統會對照餐廳營業時間提醒衝突。</div>';
+      }
+    }
+
+    function syncEditorSettingsUi() {
+      document.getElementById("setting-named-vote-row").classList.toggle("active", !!editorSettings.namedVote);
+      document.getElementById("setting-allow-new-row").classList.toggle("active", !!editorSettings.allowNewOptions);
+    }
+
+    function renderEditorScreen() {
+      const editablePoll = getEditablePoll();
+      document.getElementById("editor-title-input").value = editablePoll ? editablePoll.title : getContextualDefaultTitle();
+      const selectedKeys = editorSelectedKeys.length ? editorSelectedKeys : defaultSelectedKeys();
+      editorSelectedKeys = [...selectedKeys];
+      const wrap = document.getElementById("editor-option-list");
+      wrap.innerHTML = "";
+      const selectedLocations = allLocations.filter((item) => editorSelectedKeys.includes(optionKeyOf(item))).concat(editorCustomOptions);
+      selectedLocations.forEach((location, index) => {
+        const row = document.createElement("div");
+        row.className = "editor-input-row";
+        const conflicts = getConflictEntriesForLocation(location);
+        row.innerHTML = `
+          <div class="editor-num">${index + 1}.</div>
+          <div>
+            <div class="editor-text-input">${escapeHtml(location.title || "")}</div>
+            <div class="picker-item-sub">${escapeHtml(getLocationReviewText(location))}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${conflicts.length ? `<button class="conflict-tag" type="button">衝突 ${conflicts.length}</button>` : ""}
+            <button class="option-info-dot" type="button">⌁</button>
+            <button class="editor-remove-btn" type="button">－</button>
+          </div>
+        `;
+        row.querySelector(".option-info-dot").addEventListener("click", () => {
+          if (location.isCustomOption) openCustomOptionSheet(location);
+          else openOptionInfoSheet(location);
+        });
+        const conflictBtn = row.querySelector(".conflict-tag");
+        if (conflictBtn) {
+          conflictBtn.addEventListener("click", () => openConflictSheet(location.title || "候選餐廳", conflicts));
+        }
+        row.querySelector(".editor-remove-btn").addEventListener("click", () => {
+          const key = optionKeyOf(location);
+          if (location.isCustomOption) {
+            editorCustomOptions = editorCustomOptions.filter((item) => optionKeyOf(item) !== key);
+          } else {
+            editorSelectedKeys = editorSelectedKeys.filter((item) => item !== key);
+          }
+          renderEditorScreen();
+        });
+        wrap.appendChild(row);
+      });
+      if (!selectedLocations.length) {
+        wrap.innerHTML = '<div class="empty-state">還沒有選項。請先從目前食記加入候選餐廳。</div>';
+      }
+      if (!editorDeadlineValue) {
+        editorDeadlineValue = toDatetimeLocalValue(getDefaultDeadlineDate());
+      }
+      document.getElementById("editor-deadline-input").value = editorDeadlineValue;
+      refreshEditorDeadlineValue();
+      const pickBtn = document.getElementById("pick-candidates-btn");
+      const customBtn = document.getElementById("add-custom-option-btn");
+      const dateBtn = document.getElementById("add-date-slot-btn");
+      const disabledNote = editorSettings.allowNewOptions ? "#b3b2b8" : "#d8d6d2";
+      pickBtn.disabled = !editorSettings.allowNewOptions;
+      customBtn.disabled = !editorSettings.allowNewOptions;
+      dateBtn.disabled = !editorSettings.allowNewOptions;
+      pickBtn.style.color = disabledNote;
+      customBtn.style.color = disabledNote;
+      dateBtn.style.color = disabledNote;
+      renderDateSlots();
+      syncEditorSettingsUi();
+    }
+
+    function defaultSelectedKeys() {
+      const filtered = allLocations.filter((item) => !item.downranked).map(optionKeyOf);
+      return filtered.length ? filtered : allLocations.map(optionKeyOf);
+    }
+
+    function getEditablePoll() {
+      return (pollHistory || []).find((item) => item.status === "open") || null;
+    }
+
+    function returnToPollOverview() {
+      closeSheets();
+      closeDetailMenu();
+      showListScreen();
+    }
+
+    function openOptionInfoSheet(location) {
+      currentInfoLocation = location || {};
+      document.getElementById("option-sheet-title").textContent = currentInfoLocation.title || "餐廳資訊";
+      const wrap = document.getElementById("option-sheet-links");
+      const items = [];
+      if (currentInfoLocation.googleUrl) items.push({ label: "打開 Google 地圖", url: currentInfoLocation.googleUrl });
+      if (currentInfoLocation.postUrl) items.push({ label: "原始貼文", url: currentInfoLocation.postUrl });
+      items.push({ label: "在食記中打開", url: buildNotebookOpenUrl(currentInfoLocation) });
+      wrap.innerHTML = items.map((item) => `<a class="sheet-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.label)}</a>`).join("");
+      openSheet("option-sheet");
+    }
+
+    function openCandidatePicker() {
+      if (!editorSettings.allowNewOptions) return;
+      const selected = new Set(editorSelectedKeys);
+      const wrap = document.getElementById("picker-sheet-list");
+      wrap.innerHTML = "";
+      allLocations.forEach((location) => {
+        const key = optionKeyOf(location);
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = `picker-item${selected.has(key) ? " selected" : ""}`;
+        row.innerHTML = `
+          <div class="picker-item-title">${escapeHtml(location.title || "未命名餐廳")}${location.downranked ? " · 已降觸" : ""}</div>
+          <div class="picker-item-sub">${escapeHtml(getLocationReviewText(location))}</div>
+        `;
+        row.addEventListener("click", () => {
+          if (selected.has(key)) selected.delete(key);
+          else selected.add(key);
+          editorSelectedKeys = [...selected];
+          openCandidatePicker();
+        });
+        wrap.appendChild(row);
+      });
+      openSheet("picker-sheet");
+    }
+
+    function openConflictSheet(title, conflicts) {
+      currentConflictPayload = conflicts || [];
+      document.getElementById("conflict-sheet-title").textContent = `${title} 的衝突資訊`;
+      const wrap = document.getElementById("conflict-sheet-links");
+      wrap.innerHTML = currentConflictPayload.length
+        ? currentConflictPayload.map((item) => `<div class="sheet-link"><strong>${escapeHtml(item.label)}</strong><div class="picker-item-sub" style="margin-top:6px;">${escapeHtml(item.text)}</div></div>`).join("")
+        : '<div class="empty-state">目前沒有衝突。</div>';
+      openSheet("conflict-sheet");
+    }
+
+    function openCustomOptionSheet(option = null) {
+      if (!option && !editorSettings.allowNewOptions) return;
+      editingCustomOptionKey = option ? optionKeyOf(option) : null;
+      document.getElementById("custom-option-sheet-title").textContent = option ? "編輯自訂選項" : "新增自訂選項";
+      document.getElementById("custom-option-title-input").value = option?.title || "";
+      document.getElementById("custom-option-desc-input").value = option?.description || "";
+      openSheet("custom-option-sheet");
+    }
+
+    function openDateSlotSheet(slot = null) {
+      if (!slot && !editorSettings.allowNewOptions) return;
+      editingDateSlot = slot || null;
+      document.getElementById("date-slot-sheet-title").textContent = slot ? "編輯日期選項" : "新增日期選項";
+      document.getElementById("date-slot-input").value = slot ? toDatetimeLocalValue(new Date(slot)) : toDatetimeLocalValue(getNextMealDate("dinner"));
+      document.querySelectorAll("[data-date-slot-preset]").forEach((btn) => btn.classList.remove("active"));
+      openSheet("date-slot-sheet");
+    }
+
+    async function loadContext() {
+      const qs = new URLSearchParams({ notebook_id: initialNotebookId, group_id: initialGroupId }).toString();
+      const res = await fetch(fdUrl(`/u/polls/api/context?${qs}`));
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "無法載入投票資料");
+      notebookMeta = body.notebook;
+      allLocations = Array.isArray(body.locations) ? body.locations : [];
+      const previousPollId = activePoll && activePoll.pollId ? String(activePoll.pollId) : "";
+      pollHistory = Array.isArray(body.polls) ? body.polls : (body.poll ? [body.poll] : []);
+      activePoll = pollHistory.find((item) => String(item.pollId) === previousPollId) || body.poll || pollHistory[0] || null;
+      const editablePoll = (Array.isArray(body.polls) ? body.polls : []).find((item) => item.status === "open") || body.poll || null;
+      editorSettings = editablePoll && editablePoll.settings ? {
+        namedVote: !!editablePoll.settings.namedVote,
+        allowNewOptions: !!editablePoll.settings.allowNewOptions,
+      } : { namedVote: true, allowNewOptions: true };
+      editorDateSlots = editablePoll && Array.isArray(editablePoll.dateSlots) ? editablePoll.dateSlots.slice() : [];
+      editorCustomOptions = editablePoll
+        ? editablePoll.options.filter((item) => item.isActive && item.location && item.location.isCustomOption).map((item) => item.location)
+        : [];
+      editorSelectedKeys = editablePoll
+        ? editablePoll.options.filter((item) => item.isActive && !(item.location && item.location.isCustomOption)).map((item) => item.optionKey)
+        : defaultSelectedKeys();
+      editorDeadlineValue = editablePoll && editablePoll.deadlineAt
+        ? toDatetimeLocalValue(new Date(editablePoll.deadlineAt))
+        : (body.defaultDeadlineAt ? toDatetimeLocalValue(new Date(body.defaultDeadlineAt)) : toDatetimeLocalValue(getDefaultDeadlineDate()));
+      renderPollList();
+      if (activePoll) {
+        pendingVoteOptionId = activePoll.myVoteOptionId;
+        pendingVoteDateSlot = activePoll.myVoteDateSlot;
+      }
+      if (initialEntryMode === "active" && activePoll && activePoll.status === "open") {
+        renderDetailScreen();
+        showDetailScreen();
+      }
+    }
+
+    async function refreshPoll() {
+      if (!activePoll) return;
+      const qs = new URLSearchParams({ group_id: initialGroupId }).toString();
+      const res = await fetch(fdUrl(`/u/polls/api/${encodeURIComponent(activePoll.pollId)}?${qs}`));
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "無法刷新投票");
+      activePoll = body.poll;
+      pollHistory = (pollHistory || []).map((item) => String(item.pollId) === String(activePoll.pollId) ? activePoll : item);
+      pendingVoteOptionId = activePoll.myVoteOptionId || pendingVoteOptionId;
+      pendingVoteDateSlot = activePoll.myVoteDateSlot || pendingVoteDateSlot;
+      renderPollList();
+      renderDetailScreen();
+    }
+
+    function startPollingIfNeeded() {
+      window.clearInterval(pollRefreshTimer);
+      if (!activePoll || activePoll.status !== "open") return;
+      pollRefreshTimer = window.setInterval(() => {
+        refreshPoll().catch((err) => console.error("poll refresh failed", err));
+      }, POLL_REFRESH_MS);
+    }
+
+    async function savePollFromEditor() {
+      const title = (document.getElementById("editor-title-input").value || "").trim() || getContextualDefaultTitle();
+      const optionKeys = editorSelectedKeys.slice();
+      const deadlineAt = document.getElementById("editor-deadline-input").value || editorDeadlineValue;
+      const res = await fetch(fdUrl("/u/polls/api/create"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notebook_id: initialNotebookId,
+          group_id: initialGroupId,
+          title,
+          deadline_at: deadlineAt,
+          option_keys: optionKeys,
+          custom_options: editorCustomOptions.map((item) => ({
+            title: item.title || "",
+            description: item.description || "",
+          })),
+          settings: editorSettings,
+          date_slots: normalizeDateSlots(editorDateSlots),
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "儲存投票失敗");
+      await loadContext();
+      showDetailScreen();
+      renderDetailScreen();
+    }
+
+    async function submitVote() {
+      if (!activePoll) return;
+      const effectiveVote = getEffectivePendingVote();
+      const res = await fetch(fdUrl(`/u/polls/api/${encodeURIComponent(activePoll.pollId)}/vote`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group_id: initialGroupId, poll_option_id: effectiveVote.optionId, date_slot: effectiveVote.dateSlot }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "投票失敗");
+      await refreshPoll();
+    }
+
+    async function endPollEarly() {
+      if (!activePoll) return;
+      const res = await fetch(fdUrl(`/u/polls/api/${encodeURIComponent(activePoll.pollId)}/close`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group_id: initialGroupId }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw new Error(body.error || "結束投票失敗");
+      await refreshPoll();
+    }
+
+    document.getElementById("create-poll-fab").addEventListener("click", () => {
+      const editablePoll = getEditablePoll();
+      editorSelectedKeys = editablePoll
+        ? editablePoll.options.filter((item) => item.isActive && !(item.location && item.location.isCustomOption)).map((item) => item.optionKey)
+        : defaultSelectedKeys();
+      editorCustomOptions = editablePoll
+        ? editablePoll.options.filter((item) => item.isActive && item.location && item.location.isCustomOption).map((item) => item.location)
+        : [];
+      editorDateSlots = editablePoll && Array.isArray(editablePoll.dateSlots) ? editablePoll.dateSlots.slice() : [];
+      editorSettings = editablePoll && editablePoll.settings ? {
+        namedVote: !!editablePoll.settings.namedVote,
+        allowNewOptions: !!editablePoll.settings.allowNewOptions,
+      } : { namedVote: true, allowNewOptions: true };
+      renderEditorScreen();
+      showEditorScreen();
+    });
+    document.getElementById("list-close-btn").addEventListener("click", () => {
+      window.location.href = fdUrl(`/u/${encodeURIComponent(lineUserId)}?notebook_id=${encodeURIComponent(initialNotebookId)}&ui=v2`);
+    });
+    document.getElementById("detail-home-btn").addEventListener("click", showListScreen);
+    document.getElementById("detail-close-btn").addEventListener("click", () => {
+      returnToPollOverview();
+    });
+    document.getElementById("editor-back-btn").addEventListener("click", () => {
+      if (activePoll) showDetailScreen();
+      else showListScreen();
+    });
+    document.getElementById("editor-close-btn").addEventListener("click", () => {
+      returnToPollOverview();
+    });
+    document.getElementById("editor-cancel-btn").addEventListener("click", () => {
+      if (activePoll) showDetailScreen();
+      else showListScreen();
+    });
+    document.getElementById("editor-save-btn").addEventListener("click", () => {
+      savePollFromEditor().catch((err) => window.alert(err.message || "儲存失敗"));
+    });
+    document.getElementById("pick-candidates-btn").addEventListener("click", openCandidatePicker);
+    document.getElementById("editor-deadline-input").addEventListener("change", (event) => {
+      editorDeadlineValue = event.target.value;
+      refreshEditorDeadlineValue();
+    });
+    document.getElementById("submit-vote-btn").addEventListener("click", () => {
+      submitVote().catch((err) => window.alert(err.message || "投票失敗"));
+    });
+    document.getElementById("end-poll-btn").addEventListener("click", () => {
+      endPollEarly().catch((err) => window.alert(err.message || "結束失敗"));
+    });
+    document.getElementById("detail-menu-btn").addEventListener("click", () => {
+      document.getElementById("detail-menu").classList.toggle("hidden");
+    });
+    document.getElementById("detail-edit-btn").addEventListener("click", () => {
+      if (!activePoll || activePoll.status !== "open") return;
+      closeDetailMenu();
+      renderEditorScreen();
+      showEditorScreen();
+    });
+    document.getElementById("detail-share-btn").addEventListener("click", () => {
+      closeDetailMenu();
+      window.alert("之後這裡可以接分享回 LINE 聊天室。");
+    });
+    document.getElementById("sheet-backdrop").addEventListener("click", closeSheets);
+    document.getElementById("setting-named-vote-row").addEventListener("click", () => {
+      editorSettings.namedVote = !editorSettings.namedVote;
+      syncEditorSettingsUi();
+    });
+    document.getElementById("setting-allow-new-row").addEventListener("click", () => {
+      editorSettings.allowNewOptions = !editorSettings.allowNewOptions;
+      syncEditorSettingsUi();
+    });
+    document.getElementById("setting-deadline-row").addEventListener("click", (event) => {
+      if (event.target.id === "editor-deadline-input") return;
+      const input = document.getElementById("editor-deadline-input");
+      if (typeof input.showPicker === "function") input.showPicker();
+      else input.focus();
+    });
+    document.getElementById("add-custom-option-btn").addEventListener("click", () => openCustomOptionSheet());
+    document.getElementById("add-date-slot-btn").addEventListener("click", () => openDateSlotSheet());
+    document.getElementById("custom-option-cancel-btn").addEventListener("click", closeSheets);
+    document.getElementById("custom-option-save-btn").addEventListener("click", () => {
+      const title = String(document.getElementById("custom-option-title-input").value || "").trim();
+      const description = String(document.getElementById("custom-option-desc-input").value || "").trim();
+      if (!title) {
+        window.alert("請先輸入選項名稱。");
+        return;
+      }
+      const custom = {
+        title,
+        address: "",
+        description,
+        postUrl: "",
+        googleUrl: "",
+        lat: null,
+        lng: null,
+        isCustomOption: true,
+      };
+      const key = optionKeyOf(custom);
+      if (editingCustomOptionKey) {
+        editorCustomOptions = editorCustomOptions.map((item) => optionKeyOf(item) === editingCustomOptionKey ? custom : item);
+      } else if (!editorCustomOptions.some((item) => optionKeyOf(item) === key)) {
+        editorCustomOptions.push(custom);
+      }
+      closeSheets();
+      renderEditorScreen();
+    });
+    document.querySelectorAll("[data-date-slot-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextDate = getNextMealDate(btn.dataset.dateSlotPreset || "dinner");
+        document.getElementById("date-slot-input").value = toDatetimeLocalValue(nextDate);
+        document.querySelectorAll("[data-date-slot-preset]").forEach((node) => node.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+    document.getElementById("date-slot-cancel-btn").addEventListener("click", closeSheets);
+    document.getElementById("date-slot-save-btn").addEventListener("click", () => {
+      const raw = String(document.getElementById("date-slot-input").value || "").trim();
+      const parsed = fromDatetimeLocalValue(raw);
+      if (!parsed) {
+        window.alert("請先選擇有效的日期時間。");
+        return;
+      }
+      const iso = parsed.toISOString();
+      if (editingDateSlot) {
+        editorDateSlots = editorDateSlots.map((item) => item === editingDateSlot ? iso : item);
+      } else {
+        editorDateSlots = [...editorDateSlots, iso];
+      }
+      editorDateSlots = normalizeDateSlots(editorDateSlots);
+      closeSheets();
+      renderDateSlots();
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".hero-menu-wrap")) closeDetailMenu();
+    });
+
+    buildDeadlinePresets();
+    loadContext().catch((err) => {
+      console.error(err);
+      window.alert(err.message || "載入失敗");
+    });
+
+    window.initPollMap = () => {
+      if (activePoll) renderWinnerMap();
+    };
+  </script>
+  {% if maps_api_key %}
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ maps_api_key }}&callback=initPollMap"></script>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <script>
+      // 網站可能掛在路徑前綴底下（例如 /platform/foodiedog），所有站內路徑都要經過 fdUrl()
+      window.FD_BASE = {{ request.script_root|tojson }};
+      window.fdUrl = function (path) { return window.FD_BASE + path; };
+    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Hoja Admin</title>
+  <style>
+    body{font-family:"Noto Sans TC",sans-serif;background:#efe7da;color:#3d3124;margin:0;padding:14px}
+    .card{background:#fff7ec;border:1px solid #c8b79f;border-radius:12px;padding:14px;max-width:900px;margin:0 auto 12px}
+    h1,h2{margin:0 0 10px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid #e1d5c3;padding:6px 4px;text-align:left;font-size:13px}
+    input,select{padding:8px;border:1px solid #c8b79f;border-radius:8px;background:#fff9f0;width:100%;box-sizing:border-box}
+    .row{display:grid;grid-template-columns:160px 1fr;gap:8px;align-items:center;margin:8px 0}
+    button{padding:8px 12px;border-radius:8px;border:1px solid #4f6b4f;background:linear-gradient(135deg,#8bb089,#557a54);color:#f4f8f0;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🛠️ Hoja Admin</h1>
+    <div>Admin: {{ line_user_id }}</div>
+  </div>
+
+  <div class="card">
+    <h2>全局模型 / 配置</h2>
+    <div class="row">
+      <label>HF 模型</label>
+      <select id="hf_model">
+        <option value="Qwen/Qwen2.5-3B-Instruct">Qwen2.5-3B-Instruct</option>
+        <option value="Qwen/Qwen2.5-7B-Instruct">Qwen2.5-7B-Instruct</option>
+        <option value="Qwen/Qwen2.5-14B-Instruct">Qwen2.5-14B-Instruct</option>
+        <option value="Qwen/Qwen2.5-32B-Instruct">Qwen2.5-32B-Instruct</option>
+        <option value="Qwen/Qwen2.5-72B-Instruct">Qwen2.5-72B-Instruct</option>
+        <option value="Qwen/Qwen3-8B">Qwen3-8B</option>
+        <option value="Qwen/Qwen3-14B">Qwen3-14B</option>
+        <option value="Qwen/Qwen3-32B">Qwen3-32B</option>
+        <option value="codex">Codex（gpt-5.3-codex）</option>
+      </select>
+    </div>
+    <div class="row"><label>AGICTO API Key</label><input id="agicto_api_key" placeholder="AGICTO 金鑰（所有 LLM 的第一順位）" /></div>
+    <div class="row"><label>AGICTO 模型</label><input id="agicto_chat_model" placeholder="要呼叫的模型名稱，留空則停用 AGICTO" /></div>
+    <div class="row"><label>AGICTO Base URL</label><input id="agicto_base_url" placeholder="https://api.agicto.cn/v1" /></div>
+    <div class="row"><label>AGICTO 逾時（秒）</label><input id="agicto_timeout_seconds" placeholder="7" /></div>
+    <div class="row"><label>OpenAI API Key</label><input id="openai_api_key" placeholder="sk-..." /></div>
+    <div class="row"><label>Gemini API Key</label><input id="gemini_api_key" placeholder="AIza..." /></div>
+    <div class="row"><label>Gemini CLI 優先</label><select id="gemini_cli_enabled"><option value="1">on</option><option value="0">off</option></select></div>
+    <div class="row"><label>Gemini CLI 模型</label><input id="gemini_cli_model" placeholder="gemini-3-flash-preview" /></div>
+    <div class="row"><label>Claude API Key</label><input id="claude_api_key" placeholder="sk-ant-..." /></div>
+    <div class="row"><label>DeepSeek API Key</label><input id="deepseek_api_key" placeholder="sk-..." /></div>
+    <div class="row"><label>Google策略</label><select id="google_link_strategy"><option value="robust">robust</option><option value="legacy">legacy</option></select></div>
+    <div class="row"><label>IG Cookie 模式</label><select id="ig_cookie_mode"><option value="off">off（不用 cookie）</option><option value="optional">optional（有就用）</option><option value="required">required（必須 cookie）</option></select></div>
+    <div class="row"><label>IG Cookie</label><input id="ig_cookie" placeholder="sessionid=...; csrftoken=..." /></div>
+    <div class="row"><label>IG Session 狀態</label><div id="ig-cookie-status">（尚未檢查）</div></div>
+    <button id="check-ig-cookie" style="margin-bottom:8px">檢查 IG Session</button>
+    <div class="row"><label>溫度</label><input id="llm_temperature" placeholder="0.2" /></div>
+    <div class="row"><label>Max tokens</label><input id="llm_max_tokens" placeholder="700" /></div>
+    <div class="row"><label>高階版最低等級</label><input id="advanced_hoja_min_level" placeholder="0" /></div>
+    <button id="save-config">儲存配置</button>
+    <div id="config-status" style="margin-top:8px;font-size:13px;color:#6a5a43"></div>
+  </div>
+
+  <div class="card">
+    <h2>API Token 用量（近 <span id="hours-txt">24</span>h）</h2>
+    <div style="margin-bottom:8px;max-width:120px"><input id="hours" value="24" /></div>
+    <button id="refresh-usage">刷新</button>
+    <div id="usage-status" style="margin:8px 0;font-size:13px;color:#6a5a43"></div>
+    <table>
+      <thead><tr><th>Provider</th><th>Model</th><th>Endpoint</th><th>Calls</th><th>Prompt</th><th>Completion</th><th>Total</th></tr></thead>
+      <tbody id="usage-body"></tbody>
+    </table>
+  </div>
+
+<script>
+  const configStatusEl = document.getElementById('config-status');
+  const usageStatusEl = document.getElementById('usage-status');
+  const setConfigStatus = (msg) => { if (configStatusEl) configStatusEl.textContent = msg || ''; };
+  const setUsageStatus = (msg) => { if (usageStatusEl) usageStatusEl.textContent = msg || ''; };
+
+  function requestJson(method, path, body){
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, path, true);
+      xhr.responseType = 'text';
+      xhr.withCredentials = true;
+      if (body !== undefined) xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onload = function(){
+        try {
+          const data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+          resolve({status: xhr.status, data});
+        } catch (err) {
+          reject(new Error('JSON parse failed'));
+        }
+      };
+      xhr.onerror = function(){ reject(new Error('network error')); };
+      xhr.onabort = function(){ reject(new Error('request aborted')); };
+      xhr.send(body !== undefined ? JSON.stringify(body) : null);
+    });
+  }
+
+  function ensureModelOption(value){
+    const el = document.getElementById('hf_model');
+    if(!el || !value) return;
+    const exists = Array.from(el.options).some(opt => opt.value === value);
+    if(!exists){
+      const custom = document.createElement('option');
+      custom.value = value;
+      custom.textContent = value + '（自訂）';
+      el.appendChild(custom);
+    }
+  }
+
+  function loadConfig(){
+    setConfigStatus('載入設定中...');
+    requestJson('GET', fdUrl('/u/admin/config')).then(({data})=>{
+      if(!data.ok) throw new Error(data.error||'讀取失敗');
+      const map={}; (data.items||[]).forEach(x=>map[x.config_key]=x.config_value||'');
+      ensureModelOption(map.hf_model);
+      ['hf_model','google_link_strategy','ig_cookie_mode','ig_cookie','llm_temperature','llm_max_tokens','agicto_api_key','agicto_chat_model','agicto_base_url','agicto_timeout_seconds','openai_api_key','gemini_api_key','gemini_cli_enabled','gemini_cli_model','claude_api_key','deepseek_api_key','advanced_hoja_min_level'].forEach(k=>{
+        const el=document.getElementById(k); if(el && map[k]!==undefined) el.value=map[k];
+      });
+      setConfigStatus('設定已載入');
+    }).catch(e=>{
+      setConfigStatus('設定讀取失敗：' + (e && e.message ? e.message : '未知錯誤'));
+    });
+  }
+
+  function checkIgCookieStatus(){
+    const el = document.getElementById('ig-cookie-status');
+    if (el) el.textContent = '檢查中...';
+    requestJson('GET', fdUrl('/u/admin/ig_cookie_status')).then(({data})=>{
+      if(!data.ok) throw new Error(data.error||'檢查失敗');
+      const txt = `mode=${data.ig_cookie_mode||'optional'} / cookie=${data.cookie_present?'有':'無'} / session=${data.session_valid?'有效':'失效'} (${data.detail||''})`;
+      if (el) el.textContent = txt;
+    }).catch(e=>{
+      if (el) el.textContent = '檢查失敗：' + (e && e.message ? e.message : '未知錯誤');
+    });
+  }
+
+  function loadUsage(){
+    const h = Number(document.getElementById('hours').value)||24;
+    document.getElementById('hours-txt').textContent = String(h);
+    setUsageStatus('載入用量中...');
+    requestJson('GET', fdUrl('/u/admin/usage?hours=')+encodeURIComponent(h)).then(({data})=>{
+      if(!data.ok) throw new Error(data.error||'讀取失敗');
+      const body=document.getElementById('usage-body'); body.innerHTML='';
+      (data.rows||[]).forEach(r=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML='<td>'+(r.provider||'')+'</td><td>'+(r.model||'')+'</td><td>'+(r.endpoint||'')+'</td><td>'+(r.calls||0)+'</td><td>'+(r.prompt_tokens||0)+'</td><td>'+(r.completion_tokens||0)+'</td><td>'+(r.total_tokens||0)+'</td>';
+        body.appendChild(tr);
+      });
+      setUsageStatus('用量已更新');
+    }).catch(e=>{
+      setUsageStatus('用量讀取失敗：' + (e && e.message ? e.message : '未知錯誤'));
+    });
+  }
+
+  document.getElementById('save-config').addEventListener('click',()=>{
+    const items={
+      hf_model: document.getElementById('hf_model').value.trim(),
+      google_link_strategy: document.getElementById('google_link_strategy').value,
+      llm_temperature: document.getElementById('llm_temperature').value.trim(),
+      llm_max_tokens: document.getElementById('llm_max_tokens').value.trim(),
+      agicto_api_key: document.getElementById('agicto_api_key').value.trim(),
+      agicto_chat_model: document.getElementById('agicto_chat_model').value.trim(),
+      agicto_base_url: document.getElementById('agicto_base_url').value.trim(),
+      agicto_timeout_seconds: document.getElementById('agicto_timeout_seconds').value.trim(),
+      openai_api_key: document.getElementById('openai_api_key').value.trim(),
+      gemini_api_key: document.getElementById('gemini_api_key').value.trim(),
+      gemini_cli_enabled: document.getElementById('gemini_cli_enabled').value,
+      gemini_cli_model: document.getElementById('gemini_cli_model').value.trim(),
+      claude_api_key: document.getElementById('claude_api_key').value.trim(),
+      deepseek_api_key: document.getElementById('deepseek_api_key').value.trim(),
+      ig_cookie_mode: document.getElementById('ig_cookie_mode').value,
+      ig_cookie: document.getElementById('ig_cookie').value.trim(),
+      advanced_hoja_min_level: document.getElementById('advanced_hoja_min_level').value.trim() || '0',
+    };
+    setConfigStatus('儲存中...');
+    requestJson('POST', fdUrl('/u/admin/config'), {items})
+      .then(({data})=>{
+        if(!data.ok) throw new Error(data.error||'儲存失敗');
+        setConfigStatus('✅ 已儲存');
+      })
+      .catch(e=>{
+        setConfigStatus('儲存失敗：' + (e && e.message ? e.message : '未知錯誤'));
+      });
+  });
+
+  document.getElementById('refresh-usage').addEventListener('click', loadUsage);
+  document.getElementById('check-ig-cookie').addEventListener('click', checkIgCookieStatus);
+  loadConfig(); loadUsage(); checkIgCookieStatus();
+</script>
+</body>
+</html>
