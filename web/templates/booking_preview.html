@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>貪吃狗 AI 訂位代理人｜即將上架</title>
+<meta name="description" content="貪吃狗 AI 訂位代理人即將上架。先體驗選時段、模擬電話與訂位結果。">
+<meta name="theme-color" content="#FBF6EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --bg:#FBF6EE; --card:#FFFFFF; --ink:#3B2A1E; --muted:#8A7766; --line:#EADFCF;
+  --brand:#E8833A; --brand-d:#C9661F; --brand-l:#FDEBDC; --ok:#2F8F5B; --ok-l:#E3F4EA;
+  --warn:#B7791F; --warn-l:#FDF3DC; --bad:#C0392B; --bad-l:#FBE5E2;
+  --radius:16px; --shadow:0 6px 24px rgba(59,42,30,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+.app{max-width:480px;margin:0 auto;padding:16px 16px 140px}
+header.top{display:flex;align-items:center;gap:12px;padding:6px 2px 14px}
+header.top .dog{width:56px;height:56px;flex:none}
+header.top h1{font-size:20px;margin:0;line-height:1.2}
+header.top p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.rest{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#4A3324,#6B4A33);color:#FFF6EA;border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.rest .logo{width:44px;height:44px;border-radius:12px;background:#FFF6EA;color:#6B4A33;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.rest b{font-size:16px}
+.rest small{display:block;opacity:.8;font-size:12px;margin-top:2px}
+.rest .tag{margin-left:auto;font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.16)}
+section.card{background:var(--card);border-radius:var(--radius);padding:16px;margin-top:14px;box-shadow:var(--shadow)}
+section.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+section.card h2 .n{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;display:grid;place-items:center}
+section.card h2 .val{margin-left:auto;font-weight:500;color:var(--brand-d);font-size:13px}
+/* inline calendar */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head b{font-size:15px}
+.cal-head button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.cal-head button:disabled{opacity:.35;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .wd{font-size:11px;color:var(--muted);padding:4px 0}
+.cal .d{aspect-ratio:1/1;border:none;background:transparent;border-radius:12px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.cal .d:hover:not(:disabled){background:var(--brand-l)}
+.cal .d:disabled{color:#CDBFAF;cursor:default}
+.cal .d.today::after{content:"";position:absolute;bottom:5px;width:4px;height:4px;border-radius:50%;background:var(--brand)}
+.cal .d.sel{background:var(--brand);color:#fff;font-weight:700}
+.cal .d.sel::after{background:#fff}
+.cal .d .closed{font-size:9px;line-height:1;margin-top:1px}
+.legend{font-size:11px;color:var(--muted);margin-top:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#F4ECE0;border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{border:none;background:transparent;border-radius:9px;padding:8px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.chip.on{border-color:var(--brand);background:var(--brand);color:#fff;font-weight:700}
+.chip:disabled{opacity:.35;text-decoration:line-through;cursor:default}
+.stepper{display:flex;align-items:center;gap:16px}
+.stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:22px;line-height:1}
+.stepper button:disabled{opacity:.35}
+.stepper .num{font-size:28px;font-weight:800;min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.stepper .hint{font-size:12px;color:var(--muted);margin-left:auto;text-align:right}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FFFDF9;outline:none;font-size:15px}
+.field input:focus,.field textarea:focus{border-color:var(--brand)}
+.field .err{font-size:12px;color:var(--bad);margin-top:4px;min-height:0}
+.gender{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gender button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px;font-size:15px}
+.gender button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand-d);font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(251,246,238,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.bottom .in{max-width:480px;margin:0 auto}
+.summary{font-size:13px;color:var(--muted);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.summary b{color:var(--ink)}
+.cta{width:100%;border:none;border-radius:14px;padding:15px;font-size:17px;font-weight:800;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(232,131,58,.35)}
+.cta:disabled{background:#D9CBBB;box-shadow:none;cursor:default}
+.linkrow{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:16px;gap:10px;flex-wrap:wrap}
+.linkrow a{color:var(--brand-d)}
+
+/* call screen */
+.call{position:fixed;inset:0;background:linear-gradient(180deg,#2E2018,#4A3324 60%,#5A3E2B);color:#FFF6EA;display:none;flex-direction:column;z-index:20}
+.call.show{display:flex}
+.call .ctop{padding:18px 16px 8px;max-width:520px;width:100%;margin:0 auto}
+.call .parties{display:flex;align-items:center;justify-content:center;gap:18px}
+.call .party{text-align:center;width:120px}
+.call .party .av{width:84px;height:84px;margin:0 auto;border-radius:50%;background:#FFF6EA;display:grid;place-items:center;position:relative;transition:box-shadow .2s}
+.call .party .av.talk{box-shadow:0 0 0 6px rgba(232,131,58,.45),0 0 0 14px rgba(232,131,58,.18)}
+.call .party .nm{font-size:13px;margin-top:8px;font-weight:700}
+.call .party .sub{font-size:11px;opacity:.7}
+.call .wave{display:flex;gap:4px;align-items:center;height:30px}
+.call .wave i{width:4px;height:8px;background:#E8833A;border-radius:2px;animation:wv 1s infinite ease-in-out}
+.call .wave i:nth-child(2){animation-delay:.15s}.call .wave i:nth-child(3){animation-delay:.3s}.call .wave i:nth-child(4){animation-delay:.45s}
+@keyframes wv{0%,100%{height:6px}50%{height:26px}}
+.call .status{text-align:center;margin-top:12px;font-size:14px}
+.call .status small{display:block;opacity:.7;font-size:12px;margin-top:3px}
+.transcript{flex:1;overflow-y:auto;padding:8px 16px 16px;max-width:520px;width:100%;margin:0 auto;scroll-behavior:smooth}
+.msg{display:flex;gap:8px;margin:10px 0;align-items:flex-end}
+.msg .b{padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.5;max-width:80%}
+.msg.agent{flex-direction:row}
+.msg.agent .b{background:#E8833A;color:#fff;border-bottom-left-radius:4px}
+.msg.clerk{flex-direction:row-reverse}
+.msg.clerk .b{background:#FFF6EA;color:#3B2A1E;border-bottom-right-radius:4px}
+.msg .who{font-size:10px;opacity:.6;margin-bottom:2px}
+.msg.sys{justify-content:center}
+.msg.sys .b{background:rgba(255,255,255,.1);font-size:12px;padding:6px 10px;color:#F5E6D3}
+.msg.think .b{opacity:.75;font-style:italic}
+.ctrl{display:flex;justify-content:center;gap:28px;padding:14px 16px calc(20px + env(safe-area-inset-bottom))}
+.ctrl button{width:62px;height:62px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
+.ctrl button.off{opacity:.45}
+.ctrl button.hang{background:#D9443A}
+.ctrl label{display:block;text-align:center;font-size:11px;margin-top:6px;opacity:.75}
+
+/* result */
+.result{display:none}
+.result.show{display:block}
+.ncard{border-radius:var(--radius);padding:16px;margin-top:14px;box-shadow:var(--shadow);background:#fff;border-left:6px solid var(--brand)}
+.ncard.ok{border-left-color:var(--ok)}
+.ncard.warn{border-left-color:var(--warn)}
+.ncard.bad{border-left-color:var(--bad)}
+.ncard h3{margin:0 0 6px;font-size:16px;display:flex;gap:8px;align-items:center}
+.ncard .meta{font-size:12px;color:var(--muted);margin-bottom:10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600}
+.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.okb{background:var(--ok);border-color:var(--ok);color:#fff}
+.countdown{font-variant-numeric:tabular-nums;font-weight:800;color:var(--warn)}
+.mylist{display:flex;flex-direction:column;gap:8px}
+.bk{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+.bk .info{flex:1;min-width:0}
+.bk .info b{font-size:14px;display:block}
+.bk .info span{color:var(--muted)}
+.bk .stt{font-size:11px;padding:2px 7px;border-radius:99px;font-weight:700;white-space:nowrap}
+.bk .stt.paid,.bk .stt.confirmed{background:var(--ok-l);color:var(--ok)}
+.bk .stt.pending{background:var(--warn-l);color:var(--warn)}
+.bk .stt.cancelled{background:#EEE7DD;color:var(--muted)}
+.bk.s-cancelled .info b{text-decoration:line-through;color:var(--muted)}
+.bk .cx{border:1px solid var(--bad);color:var(--bad);background:#fff;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.bk .cx.sure{background:var(--bad);color:#fff}
+.empty{font-size:13px;color:var(--muted)}
+.paid{display:inline-block;font-size:12px;background:var(--ok-l);color:var(--ok);padding:2px 8px;border-radius:99px;font-weight:700}
+
+/* push banners */
+.toasts{position:fixed;top:10px;left:0;right:0;z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 10px}
+.toast{pointer-events:auto;width:100%;max-width:420px;background:rgba(255,255,255,.97);color:var(--ink);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:flex;gap:10px;align-items:flex-start;animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+.toast .ic{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--brand-l)}
+.toast .tt{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.toast b{display:block;font-size:14px;margin:1px 0 2px}
+.toast p{margin:0;font-size:13px;line-height:1.4}
+.toast.out{animation:up .3s forwards}
+@keyframes drop{from{transform:translateY(-120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes up{to{transform:translateY(-130%);opacity:0}}
+
+/* dog */
+.dog .mouth-open{display:none}
+.dog.talking .mouth-open{display:block;animation:chew .25s infinite alternate}
+.dog.talking .mouth-closed{display:none}
+@keyframes chew{from{transform:scaleY(.6)}to{transform:scaleY(1.1)}}
+.dog .tail{transform-origin:20px 80px}
+.mode-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.14)}
+.mode-pill i{width:7px;height:7px;border-radius:50%;background:#7BD88F}
+
+/* ============ 手機版 ============ */
+html,body{height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg)}
+.device{position:relative;width:100%;height:100dvh;overflow:hidden;transform:translateZ(0);background:var(--bg);display:flex;flex-direction:column}
+.screen{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sbar{display:none}
+/* 桌機預覽：外框手機 */
+@media (min-width:600px){
+  body{background:#2B211A;display:grid;place-items:center;min-height:100vh}
+  .device{width:390px;height:min(844px,calc(100vh - 40px));border-radius:46px;border:12px solid #111;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .sbar{display:flex;justify-content:space-between;align-items:center;padding:12px 26px 4px;font-size:14px;font-weight:700;flex:none}
+  .sbar .notch{width:110px;height:30px;background:#111;border-radius:20px;position:absolute;left:50%;top:8px;transform:translateX(-50%)}
+}
+.app{max-width:none;padding:6px 14px calc(170px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:5;background:rgba(251,246,238,.95);backdrop-filter:blur(10px);margin:0 -14px;padding:10px 14px}
+header.top .dog{width:44px;height:44px}
+header.top h1{font-size:18px}
+header.top p{font-size:12px}
+section.card{padding:14px;margin-top:12px}
+.field input,.field textarea,.field select{font-size:16px;min-height:46px}   /* iOS 不會自動放大 */
+.chip{padding:11px 0;font-size:15px}
+.cal .d{font-size:15px}
+.cal-head button{width:40px;height:40px}
+.stepper button{width:48px;height:48px}
+button{touch-action:manipulation}
+.bottom{bottom:calc(60px + env(safe-area-inset-bottom));padding:10px 14px;border-top:1px solid var(--line)}
+.device[data-tab=mine] .bottom{display:none}
+.device[data-tab=mine] #form > section:not(#myBox),
+.device[data-tab=mine] #form > .rest,
+.device[data-tab=mine] #form > .linkrow,
+.device[data-tab=mine] #form > .result{display:none !important}
+.device[data-tab=book] #myBox{display:none}
+.device[data-tab=mine] .app{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;z-index:10}
+.tabbar button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--muted);position:relative}
+.tabbar button svg{width:24px;height:24px}
+.tabbar button.on{color:var(--brand-d);font-weight:700}
+.tabbar .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:10px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 5px}
+.tabbar .badge.show{display:flex}
+.toasts{top:calc(8px + env(safe-area-inset-top))}
+.call{padding-top:env(safe-area-inset-top)}
+.call .party{width:104px}
+.call .party .av{width:74px;height:74px}
+.msg .b{font-size:15px}
+.ctrl button{width:66px;height:66px}
+.preview-intro{display:none}
+.preview-pill{display:inline-block;border-radius:99px;padding:5px 10px;background:#fce4cc;color:#773810;font-size:12px;font-weight:800;letter-spacing:.09em}
+.preview-quick{width:100%;min-height:44px;border:0;border-radius:12px;background:#653619;color:#fff;font-weight:750;padding:10px 14px}
+.preview-note{font-size:13px;line-height:1.65;color:#684c38;margin:9px 0}
+.preview-contact{margin:0;color:#684c38;font-size:14px}
+header.top .preview-pill{margin-bottom:5px}
+@media(min-width:900px){
+  body{grid-template-columns:minmax(0,470px) 390px;justify-content:center;gap:clamp(32px,8vw,124px);padding:20px 32px;background:radial-gradient(ellipse at 78% 20%,#ffebcc 0%,#faf3e5 58%,#f1e2ce 100%)}
+  .preview-intro{display:block;align-self:center}
+  .preview-intro h2{font-size:clamp(40px,5.4vw,73px);letter-spacing:-.07em;line-height:1.07;margin:21px 0}
+  .preview-intro p{font-size:18px;line-height:1.75;max-width:34ch}
+  .preview-intro .preview-quick{width:auto;padding:12px 23px}
+  .preview-intro .preview-note{font-size:13px}
+}
+</style>
+</head>
+<body>
+<aside class="preview-intro" aria-labelledby="preview-title">
+  <span class="preview-pill">即將上架</span>
+  <h2 id="preview-title">晚餐你來選，<br>電話貪吃狗來打。</h2>
+  <p>選好時間和人數，先體驗貪吃狗如何詢位、協調時段，再把結果整理給你。</p>
+  <button class="preview-quick" type="button" id="heroStart">體驗一次模擬訂位</button>
+  <p class="preview-note">目前開放預覽。體驗不會聯絡店家或扣款。</p>
+</aside>
+<div class="device" id="device" data-tab="book">
+<div class="sbar"><span id="sbTime">9:41</span><span class="notch"></span><span>5G ▮▮▮</span></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="dog" viewBox="0 0 100 100">
+      <ellipse cx="50" cy="94" rx="30" ry="4" fill="rgba(0,0,0,.08)"/>
+      <path d="M14 30 C4 42 8 66 20 66 C28 66 28 44 26 34 Z" fill="#8B5A3C"/>
+      <path d="M86 30 C96 42 92 66 80 66 C72 66 72 44 74 34 Z" fill="#8B5A3C"/>
+      <circle cx="50" cy="52" r="34" fill="#F4D3A8"/>
+      <ellipse cx="50" cy="66" rx="20" ry="15" fill="#FFF1DE"/>
+      <path d="M36 22 C42 14 58 14 64 22 C58 26 42 26 36 22Z" fill="#E8B984"/>
+      <circle cx="38" cy="47" r="5" fill="#3B2A1E"/><circle cx="62" cy="47" r="5" fill="#3B2A1E"/>
+      <circle cx="39.6" cy="45.4" r="1.7" fill="#fff"/><circle cx="63.6" cy="45.4" r="1.7" fill="#fff"/>
+      <ellipse cx="29" cy="58" rx="5" ry="3" fill="#F6A7A0" opacity=".7"/><ellipse cx="71" cy="58" rx="5" ry="3" fill="#F6A7A0" opacity=".7"/>
+      <ellipse cx="50" cy="58" rx="6" ry="4.5" fill="#3B2A1E"/>
+      <g class="mouth-closed"><path d="M42 66 Q46 70 50 66 Q54 70 58 66" stroke="#3B2A1E" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <path d="M52 68 Q55 78 60 72 Q60 68 57 67Z" fill="#F27B7B"/></g>
+      <g class="mouth-open" style="transform-origin:50px 68px"><ellipse cx="50" cy="70" rx="8" ry="6" fill="#7A2E2E"/><ellipse cx="50" cy="73.5" rx="5" ry="2.6" fill="#F27B7B"/></g>
+      <path d="M28 82 L72 82 L66 92 L34 92Z" fill="#E8833A"/>
+      <circle cx="50" cy="86" r="2.4" fill="#FFF1DE"/>
+    </symbol>
+    <symbol id="shop" viewBox="0 0 100 100">
+      <rect x="18" y="38" width="64" height="44" rx="4" fill="#6B4A33"/>
+      <path d="M12 40 L20 22 H80 L88 40Z" fill="#E8833A"/>
+      <path d="M12 40 q8 8 16 0 q8 8 16 0 q8 8 16 0 q8 8 16 0 q8 8 12 0" fill="#C9661F"/>
+      <rect x="42" y="56" width="16" height="26" rx="2" fill="#FFF1DE"/>
+      <rect x="24" y="52" width="12" height="12" rx="2" fill="#FFE2B8"/><rect x="64" y="52" width="12" height="12" rx="2" fill="#FFE2B8"/>
+      <text x="50" y="35" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="sans-serif">禾光</text>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="screen" id="screen">
+<main class="app" id="form">
+  <header class="top">
+    <svg class="dog" id="dogHead"><use href="#dog"/></svg>
+    <div>
+      <span class="preview-pill">即將上架</span>
+      <h1>貪吃狗 AI 訂位代理人</h1>
+      <p>選好時間與人數，體驗貪吃狗替你訂位</p>
+    </div>
+  </header>
+
+  <div class="rest">
+    <div class="logo">禾</div>
+    <div><b>禾光洋食</b><small>洋食・週一公休・午 11:30–14:00／晚 17:30–20:30</small></div>
+    <span class="tag">模擬店家</span>
+  </div>
+
+  <section class="card" id="previewStart">
+    <button class="preview-quick" type="button" id="quickStart">一鍵體驗模擬訂位</button>
+    <p class="preview-note">使用示範資料體驗通話及訂位結果，無須登入，也不會撥打電話或扣款。</p>
+  </section>
+
+  <section class="card" id="myBox">
+    <h2>📋 我的訂位<span class="val" id="myCount"></span></h2>
+    <div class="mylist" id="myList"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">1</span>日期<span class="val" id="vDate">未選擇</span></h2>
+    <div class="cal-head">
+      <button id="prevM" aria-label="上個月">‹</button>
+      <b id="mLabel"></b>
+      <button id="nextM" aria-label="下個月">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend">可預約今天起 60 天內・週一公休</div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">2</span>用餐時間<span class="val" id="vTime">未選擇</span></h2>
+    <div class="seg" id="mealSeg">
+      <button data-meal="lunch">午餐</button>
+      <button data-meal="dinner" class="on">晚餐</button>
+    </div>
+    <div class="chips" id="slots"></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">3</span>用餐人數<span class="val" id="vSize">2 位</span></h2>
+    <div class="stepper">
+      <button id="minus" aria-label="減少">−</button>
+      <div class="num" id="size">2</div>
+      <button id="plus" aria-label="增加">+</button>
+      <div class="hint" id="sizeHint">1–12 位</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">4</span>示範聯絡資料</h2>
+    <p class="preview-contact">林小姐・0900-000-000</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">5</span>交給貪吃狗的指示<span class="val">選填</span></h2>
+    <div class="row2">
+      <div class="field">
+        <label for="flex">客滿時可接受改時間</label>
+        <select id="flex">
+          <option value="0">不接受，原時段</option>
+          <option value="30" selected>前後 30 分鐘內</option>
+          <option value="60">前後 60 分鐘內</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="depositOk">需付訂金時</label>
+        <select id="depositOk">
+          <option value="yes" selected>模擬接受訂金條件</option>
+          <option value="no">不付，就不訂</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label for="notes">特殊需求</label>
+      <input id="notes" placeholder="例如：需要一張兒童椅、有人對蝦過敏">
+    </div>
+  </section>
+
+  <div class="result" id="result"></div>
+</main>
+</div>
+
+<div class="bottom" id="bottomBar">
+  <div class="in">
+    <div class="summary" id="summary">請選擇日期與時間</div>
+    <button class="cta" id="startBtn" disabled>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+      開始模擬通話
+    </button>
+  </div>
+</div>
+
+
+<nav class="tabbar" id="tabbar">
+  <button data-tab="book" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>訂位</button>
+  <button data-tab="mine"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm6 12H6v-1c0-2 4-3.1 6-3.1s6 1.1 6 3.1v1z"/></svg>我的訂位<span class="badge" id="tabBadge"></span></button>
+</nav>
+
+<!-- call screen -->
+<div class="call" id="call">
+  <div class="ctop">
+    <div class="parties">
+      <div class="party">
+        <div class="av" id="avAgent"><svg class="dog" id="dogCall" width="70" height="70"><use href="#dog"/></svg></div>
+        <div class="nm">貪吃狗</div><div class="sub">AI 訂位代理人</div>
+      </div>
+      <div class="wave" id="wave"><i></i><i></i><i></i><i></i></div>
+      <div class="party">
+        <div class="av" id="avClerk"><svg width="64" height="64"><use href="#shop"/></svg></div>
+        <div class="nm">禾光洋食</div><div class="sub" id="clerkSub">店員</div>
+      </div>
+    </div>
+    <div class="status"><span id="callStatus">撥號中…</span><small><span class="mode-pill" id="modePill"><i></i><span id="modeText">內建模擬店員</span></span>　<span id="callTimer">00:00</span></small></div>
+  </div>
+  <div class="transcript" id="transcript" role="log" aria-label="模擬通話記錄"></div>
+  <div class="ctrl">
+    <div><button id="spkBtn" aria-label="喇叭"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button><label>喇叭</label></div>
+    <div><button class="hang" id="hangBtn" aria-label="掛斷"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1a1 1 0 0 1-.56.9 11.5 11.5 0 0 0-2.66 1.85 1 1 0 0 1-1.41 0L.29 13.08a1 1 0 0 1 0-1.41C3.34 8.77 7.46 7 12 7s8.66 1.77 11.71 4.67a1 1 0 0 1 0 1.41l-2.48 2.49a1 1 0 0 1-1.41 0 11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9z"/></svg></button><label>掛斷</label></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+ * 貪吃狗 AI 訂位代理人（使用者端）
+ * - 只負責「代表使用者」講電話：理解店員說的話、依使用者指示回應
+ * - 預覽頁與本頁內建的模擬店員對話
+ * ========================================================= */
+const Q = new URLSearchParams(location.search);
+const FAST = Q.has('fast') || matchMedia('(prefers-reduced-motion: reduce)').matches;                     // 測試用：加快節奏
+const $ = s => document.querySelector(s);
+const WD = ['日','一','二','三','四','五','六'];
+const REST = { name:'禾光洋食', closedDow:[1],
+  slots:{ lunch:['11:30','12:00','12:30','13:00','13:30','14:00'],
+          dinner:['17:30','18:00','18:30','19:00','19:30','20:00','20:30'] } };
+
+/* ---------- state ---------- */
+const today = new Date(); today.setHours(0,0,0,0);
+const maxDay = new Date(today); maxDay.setDate(maxDay.getDate()+60);
+const st = { view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, meal:'dinner', time:null, size:2, gender:null };
+
+/* ---------- helpers ---------- */
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dLabel = d => `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`;
+const dSpeak = d => `${d.getMonth()+1}月${d.getDate()}日星期${WD[d.getDay()]}`;
+const toMin = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
+const fromMin = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+function tSpeak(t){ const [h,m]=t.split(':').map(Number); const h12=h>12?h-12:h;
+  const pre = h<11?'早上':h<14?'中午':h<17?'下午':'晚上';
+  return `${pre}${h12}點${m===0?'':m===30?'半':m+'分'}`; }
+const phoneDigits = s => s.replace(/\D/g,'');
+const phoneFmt = d => d.length===10 ? `${d.slice(0,4)}-${d.slice(4,7)}-${d.slice(7)}` : d;
+const phoneSpeak = d => `${d.slice(0,4).split('').join(' ')}，${d.slice(4,7).split('').join(' ')}，${d.slice(7).split('').join(' ')}`;
+function salutation(name, g){ const n=name.trim(); const sur = /^[\u4e00-\u9fff]/.test(n) ? n[0] : n.split(/\s+/).pop(); return sur + (g||''); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- inline calendar ---------- */
+function renderCal(){
+  const v = st.view, y=v.getFullYear(), m=v.getMonth();
+  $('#mLabel').textContent = `${y} 年 ${m+1} 月`;
+  $('#prevM').disabled = (y===today.getFullYear() && m===today.getMonth());
+  $('#nextM').disabled = new Date(y, m+1, 1) > maxDay;
+  const cal = $('#cal'); cal.innerHTML = WD.map(w=>`<div class="wd">${w}</div>`).join('');
+  const first = new Date(y,m,1).getDay(), days = new Date(y,m+1,0).getDate();
+  for(let i=0;i<first;i++) cal.insertAdjacentHTML('beforeend','<div></div>');
+  for(let d=1; d<=days; d++){
+    const dt = new Date(y,m,d), closed = REST.closedDow.includes(dt.getDay());
+    const dis = dt<today || dt>maxDay || closed;
+    const b = document.createElement('button');
+    b.className='d'+(+dt===+today?' today':'')+(st.date&&+dt===+st.date?' sel':'');
+    b.disabled = dis; b.innerHTML = d + (closed && dt>=today && dt<=maxDay ? '<span class="closed">公休</span>' : '');
+    b.setAttribute('aria-label', dLabel(dt));
+    b.onclick = () => { st.date = dt; renderCal(); renderSlots(); update(); };
+    cal.appendChild(b);
+  }
+}
+$('#prevM').onclick = ()=>{ st.view = new Date(st.view.getFullYear(), st.view.getMonth()-1, 1); renderCal(); };
+$('#nextM').onclick = ()=>{ st.view = new Date(st.view.getFullYear(), st.view.getMonth()+1, 1); renderCal(); };
+
+function renderSlots(){
+  const box = $('#slots'); box.innerHTML='';
+  const now = new Date(), isToday = st.date && +st.date===+today;
+  REST.slots[st.meal].forEach(t=>{
+    const b=document.createElement('button'); b.className='chip'+(st.time===t?' on':''); b.textContent=t;
+    if(isToday && toMin(t) <= now.getHours()*60+now.getMinutes()+60){ b.disabled=true; if(st.time===t) st.time=null; }
+    b.onclick=()=>{ st.time=t; renderSlots(); update(); };
+    box.appendChild(b);
+  });
+}
+document.querySelectorAll('#mealSeg button').forEach(b=> b.onclick=()=>{
+  document.querySelectorAll('#mealSeg button').forEach(x=>x.classList.toggle('on', x===b));
+  st.meal=b.dataset.meal; st.time=null; renderSlots(); update(); });
+
+$('#minus').onclick=()=>{ st.size=Math.max(1,st.size-1); update(); };
+$('#plus').onclick=()=>{ st.size=Math.min(12,st.size+1); update(); };
+function booking(){
+  return { date: st.date && ymd(st.date), dateLabel: st.date && dLabel(st.date), dateSpeak: st.date && dSpeak(st.date),
+    dow: st.date && st.date.getDay(), meal: st.meal, time: st.time, size: st.size,
+    name: '林小禾', gender: '小姐', phone: '0900000000',
+    flex: +$('#flex').value, depositOk: $('#depositOk').value==='yes', notes: $('#notes').value.trim() };
+}
+function update(){
+  const b = booking();
+  $('#vDate').textContent = b.date ? b.dateLabel : '未選擇';
+  $('#vTime').textContent = b.time ? `${b.meal==='lunch'?'午餐':'晚餐'} ${b.time}` : '未選擇';
+  $('#size').textContent = st.size; $('#vSize').textContent = st.size+' 位';
+  $('#minus').disabled = st.size<=1; $('#plus').disabled = st.size>=12;
+  $('#sizeHint').textContent = '1–12 位・訂金每位 200 元';
+  const ok = b.date && b.time;
+  $('#startBtn').disabled = !ok;
+  const miss = [!b.date && '日期', !b.time && '時間'].filter(Boolean);
+  $('#summary').innerHTML = ok
+    ? `<b>${b.dateLabel} ${b.time}・${b.size} 位</b>・${esc(salutation(b.name,b.gender))}・${phoneFmt(b.phone)}`
+    : `還差：${miss.join('、')}`;
+}
+
+/* =========================================================
+ * 語音（TTS）
+ * ========================================================= */
+let speakerOn = false;
+const synth = window.speechSynthesis;
+let voices = []; function loadVoices(){ voices = synth ? synth.getVoices().filter(v=>/zh[-_](TW|HK|CN)|cmn/i.test(v.lang)) : []; }
+if(synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+function pickVoice(idx){ const tw = voices.filter(v=>/TW/i.test(v.lang)); const pool = tw.length?tw:voices; return pool.length ? pool[idx % pool.length] : null; }
+function speak(text, who){
+  const fallback = Math.min(6000, 400 + text.length*(FAST?8:125));
+  if(!speakerOn || !synth || !voices.length) return new Promise(r=>setTimeout(r, speakerOn? fallback : FAST ? 40 : Math.min(1050, 300 + text.length * 15)));
+  return new Promise(res=>{
+    const u = new SpeechSynthesisUtterance(text.replace(/AI/g,'A I'));
+    u.lang='zh-TW'; const v = pickVoice(who==='agent'?0:1); if(v) u.voice=v;
+    u.rate = who==='agent'?1.45:1.35; u.pitch = who==='agent'?1.25:0.9;
+    let done=false; const fin=()=>{ if(!done){done=true;res();} };
+    u.onend=fin; u.onerror=fin; setTimeout(fin, fallback+4000);
+    synth.speak(u);
+  });
+}
+
+/* =========================================================
+ * 中文語句理解（給真人店員講的話用）
+ * ========================================================= */
+const CN = {零:0,〇:0,一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
+function cnNum(s){
+  s = s.trim(); if(/^\d+$/.test(s)) return +s;
+  if(s in CN) return CN[s];
+  const m = s.match(/^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/);
+  if(m) return (m[1]?CN[m[1]]:1)*10 + (m[2]?CN[m[2]]:0);
+  return NaN;
+}
+/** 從句子中抓出所有時間，回傳 HH:MM 陣列 */
+function parseTimes(text, meal){
+  const out=[]; let m;
+  const re1 = /(\d{1,2})\s*[:：]\s*(\d{2})/g;
+  while((m=re1.exec(text))) out.push({i:m.index, h:+m[1], mi:+m[2], ctx:text.slice(Math.max(0,m.index-3), m.index)});
+  const re2 = /([0-9一二兩三四五六七八九十]{1,3})\s*[點点]\s*(半|一刻|三刻|([0-9一二三四五六七八九十]{1,3})\s*分?)?/g;
+  while((m=re2.exec(text))){
+    if(out.some(o=>Math.abs(o.i-m.index)<3)) continue;
+    const h = cnNum(m[1]); if(isNaN(h)) continue;
+    let mi = 0; if(m[2]==='半') mi=30; else if(m[2]==='一刻') mi=15; else if(m[2]==='三刻') mi=45; else if(m[3]) mi = cnNum(m[3])||0;
+    out.push({i:m.index, h, mi, ctx:text.slice(Math.max(0,m.index-3), m.index)});
+  }
+  out.sort((a,b)=>a.i-b.i);
+  return out.filter(o=>o.h<=24 && o.mi<60).map(o=>{
+    let h=o.h;
+    if(/晚上|下午|傍晚/.test(o.ctx) && h<12) h+=12;
+    else if(meal==='dinner' && h<12) h+=12;
+    else if(meal==='lunch' && h<=6) h+=12;
+    return fromMin(h*60+o.mi);
+  });
+}
+function parseMoney(text){
+  const t = text.replace(/,/g,'');
+  const nums = []; let m; const re=/(\d+|[一二兩三四五六七八九十百千]+)\s*(元|塊)/g;
+  while((m=re.exec(t))){ nums.push({i:m.index, v:/^\d+$/.test(m[1])?+m[1]:cnBig(m[1]), per:/每(位|人|個人)[^0-9一二兩三四五六七八九十]{0,4}$/.test(t.slice(Math.max(0,m.index-8), m.index)) || /(一|1)(位|人)$/.test(t.slice(Math.max(0,m.index-4), m.index).replace(/\s/g,'')) }); }
+  return nums.filter(n=>n.v>0);
+}
+function cnBig(s){ let total=0, cur=0; for(const c of s){ if(c in CN && c!=='十'){ cur=CN[c]; } else if(c==='十'){ total += (cur||1)*10; cur=0; } else if(c==='百'){ total+=(cur||1)*100; cur=0;} else if(c==='千'){ total+=(cur||1)*1000; cur=0;} } return total+cur; }
+
+/* =========================================================
+ * 貪吃狗大腦：聽店員說話 → 決定回應
+ * ========================================================= */
+function makeAgent(b){
+  const S = { gaveContact:false, finalTime:b.time, deposit:null, awaitDeposit:false, confirmed:false, askOther:0, huh:0,
+              asked:false, gaveNeeds:false, triedConfirm:false, done:false, outcome:null, waitedOnce:false };
+  const sal = salutation(b.name, b.gender);
+  const contactLine = () => { S.gaveContact=true; return `訂位人是${sal}，電話是 ${phoneSpeak(b.phone)}。`; };
+  const req = () => `您好，我想訂 ${b.dateSpeak} ${tSpeak(b.time)}，${b.size}位，請問還有位子嗎？`;
+  function within(t){ return Math.abs(toMin(t)-toMin(b.time)) <= b.flex && REST.slots[b.meal].includes(t); }
+
+  /** 回傳 {text, intent} 或 null（不回話）；S.done 表示講完要掛 */
+  function hear(raw, meta={}){
+    const text = raw.replace(/\s+/g,'');
+    if(!S.asked){ S.asked = true; return {text:req(), intent:'request'}; }
+    const has = re => re.test(text);
+    const parts=[]; let intent='ack';
+
+    const isFull = meta.intent==='full' || has(/客滿|滿了|沒有位|沒位|沒有座位|訂滿|額滿|排滿|沒辦法|不行/);
+    const isDeposit = meta.intent==='deposit' || has(/訂金|押金|預付|定金/);
+    const isConfirm = meta.intent==='confirmed' || has(/幫您(保留|訂好|登記|安排|預留|留)|訂位(完成|成功|好了)|已經(幫您)?(訂|保留|登記|留)|訂好了|保留了|預約好了|留好了/);
+    const asksName = has(/大名|姓名|名字|貴姓|稱呼|哪位/);
+    const asksPhone = has(/電話|聯絡|手機|號碼/);
+    const asksSize = has(/幾位|幾個人|幾個|人數|多少人|幾人/);
+    const asksWhen = has(/哪(一)?天|日期|幾號|幾點|什麼時間|時段|時候/) && has(/[?？嗎呢]|請問|哪|幾/);
+    const asksNeeds = has(/需求|過敏|兒童椅|嬰兒|慶生|備註|特別|素食|忌口|蛋糕/);
+    const isWait = has(/稍等|查一下|等一下|稍候|確認一下|看一下|我查|幫您查/);
+    const isBye = has(/再見|掰掰|拜拜|bye/i);
+    const isPositive = has(/有位|可以|沒問題|好的|好喔|好啊|OK|ok|行|OK的|沒關係|是的|對/);
+    const times = (meta.time ? [meta.time] : []).concat(parseTimes(raw, b.meal)).filter(t => t !== S.finalTime);
+
+    if(meta.intent==='ack') return null;
+    if(has(/幫您備註|記下來了|記一下|記好了|已備註|備註好了/) && !has(/[?？嗎]/) && !isFull && !isDeposit && !isConfirm){ return {text:'謝謝您。', intent:'ack'}; }
+    if(S.awaitDeposit){
+      const money = parseMoney(raw);
+      if(money.length){ setDeposit(money); S.awaitDeposit=false;
+        return depositReply(); }
+    }
+    if(isFull && !isConfirm){
+      const alt = times[0];
+      if(alt && within(alt)){
+        S.finalTime = alt; S.askOther=0;
+        parts.push(`好的，那就改 ${tSpeak(alt)}，麻煩您。`);
+        if(!S.gaveContact) parts.push(contactLine());
+        return {text:parts.join(''), intent:'accept_alt', time:alt};
+      }
+      S.askOther++;
+      if(b.flex===0){ S.done=true; S.outcome='full';
+        return {text:`了解，${sal}只方便${tSpeak(b.time)}，那這次先不麻煩了，謝謝您，再見！`, intent:'bye'}; }
+      if(S.askOther>2){
+        S.done=true; S.outcome='full';
+        return {text:`了解，那這次先不麻煩了，我再跟${sal}討論，謝謝您，再見！`, intent:'bye'};
+      }
+      if(alt){ return {text:`${tSpeak(alt)}可能不太方便，${sal}希望在${tSpeak(b.time)}前後${b.flex}分鐘內，請問還有其他時段嗎？`, intent:'reject_alt'}; }
+      return {text:`請問同一天${tSpeak(b.time)}前後還有其他時段嗎？`, intent:'reject_alt'};
+    }
+    if(times.length && has(/可以嗎|好嗎|方便嗎|呢|如何|可不可以|行嗎|改/) && !isConfirm){
+      const alt = times[0];
+      if(within(alt)){ S.finalTime=alt; parts.push(`可以，那就 ${tSpeak(alt)}。`); if(!S.gaveContact) parts.push(contactLine());
+        return {text:parts.join(''), intent:'accept_alt', time:alt}; }
+      S.askOther++;
+      if(S.askOther>2){ S.done=true; S.outcome='full'; return {text:`了解，那這次先不麻煩了，謝謝您，再見！`, intent:'bye'}; }
+      return {text:`${tSpeak(alt)}不太方便，請問${tSpeak(b.time)}前後還有位子嗎？`, intent:'reject_alt'};
+    }
+    if(isDeposit){
+      const money = parseMoney(raw);
+      if(!b.depositOk){ S.done=true; S.outcome='deposit_refused';
+        return {text:`了解，不好意思，${sal}這次不方便先付訂金，那就先不訂了，謝謝您，再見！`, intent:'bye'}; }
+      if(money.length){ setDeposit(money); const r = depositReply(); if(isConfirm) return confirmReply(r.text); return r; }
+      S.awaitDeposit=true; S.deposit = S.deposit || {amount:null};
+      if(isConfirm){ S.confirmed=true; }
+      return {text:`好的，可以付訂金。請問訂金是多少呢？要怎麼付款？`, intent:'ask_deposit'};
+    }
+    if(isConfirm){ return confirmReply(''); }
+    if(asksName || asksPhone){ return {text: contactLine(), intent:'contact'}; }
+    if(asksSize){ return {text:`${b.size}位。`, intent:'size'}; }
+    if(asksNeeds){ S.gaveNeeds=true; return {text: b.notes ? `有的，${b.notes}，麻煩您幫忙備註，謝謝。` : `沒有特別需求，謝謝。`, intent:'needs'}; }
+    if(asksWhen){ return {text:`${b.dateSpeak}，${tSpeak(S.finalTime)}，${b.size}位。`, intent:'restate'}; }
+    if(isBye){ if(S.confirmed || S.gaveContact){ S.done=true; S.outcome = S.outcome || 'ok'; S.confirmed=true; } else { S.done=true; S.outcome='hangup'; }
+      return {text:'謝謝您，再見！', intent:'bye'}; }
+    if(isWait){ if(S.waitedOnce) return null; S.waitedOnce=true; return {text:'好的，謝謝您。', intent:'wait'}; }
+    if(isPositive){
+      if(!S.gaveContact) return {text:`太好了！${contactLine()}`, intent:'contact'};
+      if(!S.triedConfirm){ S.triedConfirm=true; return {text:`請問這樣就幫我們保留 ${b.dateSpeak} ${tSpeak(S.finalTime)}，${b.size}位了嗎？`, intent:'confirm_q'}; }
+      return confirmReply('');
+    }
+    S.huh++;
+    if(S.huh>=3){ S.done=true; S.outcome='unclear'; return {text:'不好意思，訊號好像不太好，我晚點再打來，謝謝您！', intent:'bye'}; }
+    return {text: S.huh===1 ? '不好意思，剛剛沒聽清楚，可以再說一次嗎？' : '抱歉，可以麻煩您說慢一點嗎？', intent:'repeat'};
+  }
+  function setDeposit(money){
+    const per = money.find(m=>m.per), tot = money.filter(m=>!m.per).sort((a,b)=>b.v-a.v)[0];
+    const amount = tot ? tot.v : per ? per.v*b.size : money[0].v;
+    S.deposit = { amount, per: per?per.v:null, deadline: new Date(Date.now()+24*3600e3) };
+  }
+  function depositReply(){ return {text:`好的，了解，訂金 ${S.deposit.amount} 元，我會提醒${sal}在期限內付款。`, intent:'deposit_ok'}; }
+  function confirmReply(prefix){
+    S.confirmed=true; S.done=true; S.outcome='ok';
+    return {text:`${prefix}太好了，謝謝您！那就麻煩您了，再見！`, intent:'bye'};
+  }
+  return { hear, S, booking:b };
+}
+
+/* =========================================================
+ * 內建模擬店員（沒有開 clerk.html 時使用；邏輯同 clerk.html 的自動店員）
+ * ========================================================= */
+function makeAutoClerk(seed, quick = false){
+  const C = { stage:'greet', b:null, time:null, altTried:0, contact:false, depositDone:false, needsAsked:false };
+  let rnd = seed; const rand = () => (rnd = (rnd*9301+49297)%233280)/233280;
+  const needDeposit = b => true;   // 每筆訂位都收訂金
+  const depReason = b => '我們的訂位';
+  function isFull(b,t){ const h = [...(b.date+t)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0, 7); return (h % 100) < 40; }
+  function nearby(b, t, k){ const list = REST.slots[b.meal]; const i = list.indexOf(t);
+    const cands = [list[i+1], list[i-1], list[i+2], list[i-2]].filter(Boolean); return cands[k] || null; }
+  function afterContact(b){
+    if(!C.needsAsked && rand()<0.5){ C.needsAsked=true; return [{text:'好的，請問有需要兒童椅，或有什麼過敏、特殊需求嗎？', meta:{intent:'needs_q'}}]; }
+    return depositOrConfirm(b);
+  }
+  function depositOrConfirm(b){
+    if(needDeposit(b) && !C.depositDone){ C.depositDone=true; const per=200, amt=per*b.size;
+      return [{text:`另外跟您說明，${depReason(b)}需要先付訂金，每位${per}元，總共${amt}元。稍後會傳簡訊付款連結，請在24小時內完成付款，逾時訂位會自動取消喔。`, meta:{intent:'deposit', amount:amt, per}}]; }
+    return confirm(b);
+  }
+  function confirm(b){ C.stage='done';
+    return [{text:`好的，跟您確認：${b.dateSpeak} ${tSpeak(C.time)}，${b.size}位，${salutation(b.name,b.gender)}，電話尾數${b.phone.slice(-3).split('').join(' ')}。已經幫您保留了，當天請準時到喔。`, meta:{intent:'confirmed'}}]; }
+  return {
+    greet: () => [{text:'禾光洋食您好，請問需要什麼服務？', meta:{intent:'greet'}}],
+    onAgent(msg){
+      const b = msg.booking || C.b; C.b = b; const it = msg.intent;
+      if(it==='request'){ C.time = b.time;
+        if(!quick && isFull(b, b.time)){ const alt = nearby(b, b.time, 0);
+          return [{text:'好的，請稍等，我幫您查一下喔。', meta:{intent:'wait'}, delay:600},
+                  alt ? {text:`不好意思，${tSpeak(b.time)}已經客滿了，${tSpeak(alt)}可以嗎？`, meta:{intent:'full', time:alt}, delay:1100}
+                      : {text:`不好意思，那天${b.meal==='lunch'?'中午':'晚上'}都客滿了。`, meta:{intent:'full'}, delay:1100}]; }
+        return [{text:'好的，請稍等，我幫您查一下喔。', meta:{intent:'wait'}, delay:600},
+                {text:`${tSpeak(b.time)}還有位子喔，請問訂位大名跟聯絡電話？`, meta:{intent:'available'}, delay:1100}]; }
+      if(it==='reject_alt'){ C.altTried++; const alt = nearby(b, b.time, C.altTried);
+        return [alt && C.altTried<2 ? {text:`那${tSpeak(alt)}呢？`, meta:{intent:'full', time:alt}} : {text:'不好意思，那天其他時段也都滿了。', meta:{intent:'full'}}]; }
+      if(it==='accept_alt'){ C.time = msg.time || C.time; if(/電話/.test(msg.text)){ C.contact=true; return afterContact(b); }
+        return [{text:'好的，請問訂位大名跟電話？', meta:{intent:'ask_contact'}}]; }
+      if(it==='contact'){ C.contact=true; return afterContact(b); }
+      if(it==='needs'){ return [{text:'好的，幫您備註。', meta:{intent:'ack'}, delay:300}, ...depositOrConfirm(b)]; }
+      if(it==='deposit_ok' || it==='ask_deposit'){ if(it==='ask_deposit') return [{text:`總共${200*b.size}元，會傳簡訊連結給您付款。`, meta:{intent:'deposit'}}]; return confirm(b); }
+      if(it==='confirm_q'){ return depositOrConfirm(b); }
+      if(it==='size'||it==='restate'||it==='wait'||it==='ack'){ return []; }
+      if(it==='bye'){ return [{text:'謝謝您，再見！', meta:{intent:'bye'}, end:true}]; }
+      return [{text:'不好意思，請問是要訂位嗎？', meta:{intent:'repeat'}}];
+    }
+  };
+}
+
+/* =========================================================
+ * 通話控制
+ * ========================================================= */
+
+let call = null;   // 目前通話
+function addMsg(who, text, cls=''){
+  const el = document.createElement('div'); el.className = `msg ${who} ${cls}`;
+  if(who==='sys') el.innerHTML = `<div class="b">${esc(text)}</div>`;
+  else el.innerHTML = `<div class="b"><div class="who">${who==='agent'?'貪吃狗':'店員'}</div>${esc(text)}</div>`;
+  $('#transcript').appendChild(el); $('#transcript').scrollTop = 1e9; return el;
+}
+function talking(who, on){
+  $('#avAgent').classList.toggle('talk', who==='agent'&&on); $('#avClerk').classList.toggle('talk', who==='clerk'&&on);
+  $('#dogCall').classList.toggle('talking', who==='agent'&&on); $('#wave').style.visibility = on? 'visible':'hidden';
+}
+const sleep = ms => new Promise(r=>setTimeout(r, FAST? Math.min(ms,60) : ms));
+
+async function startCall(quick = false){
+  if ($('#call').classList.contains('show')) return;
+  clearInterval(cdTimer);
+  const b = booking();
+  $('#result').classList.remove('show'); $('#result').innerHTML='';
+  $('#transcript').innerHTML=''; $('#call').classList.add('show'); document.body.style.overflow='hidden';
+  $('#callStatus').textContent='撥號中…'; talking(null,false);
+  const agent = makeAgent(b);
+  call = { id: Math.random().toString(36).slice(2), b, agent, ended:false, start:null, timer:null, remote:false, queue:Promise.resolve() };
+  const currentCall = call;
+  $('#callTimer').textContent = '00:00';
+  addMsg('sys', `模擬聯絡禾光洋食・${b.dateLabel} ${b.time}・${b.size} 位`);
+  await sleep(500);
+  if (call !== currentCall || call.ended) return;
+  call.clerk = makeAutoClerk(b.date.split('-').reduce((a,c)=>a+ +c, 0) + toMin(b.time), quick);
+  await sleep(900);
+  if (call !== currentCall || call.ended) return;
+  onAnswered();
+  enqueueClerk(call.clerk.greet());
+}
+function onAnswered(){
+  clearTimeout(call.ringTimeout);
+  call.start = Date.now(); $('#callStatus').textContent='通話中';
+  call.timer = setInterval(()=>{ const s=Math.floor((Date.now()-call.start)/1000); $('#callTimer').textContent=`${pad(Math.floor(s/60))}:${pad(s%60)}`; }, 500);
+}
+/** 本地模式：依序播放店員台詞，再交給貪吃狗 */
+function enqueueClerk(lines){
+  const currentCall = call;
+  lines.forEach(l=>{
+    call.queue = call.queue.then(async ()=>{
+      if (call !== currentCall || call.ended) return;
+      await sleep(l.delay ?? 300);
+      if (call !== currentCall || call.ended) return;
+      await clerkSays(l.text, l.meta||{});
+      if (l.end && call === currentCall) endCall();
+    });
+  });
+}
+async function clerkSays(text, meta){
+  const currentCall = call;
+  addMsg('clerk', text); talking('clerk', true);
+  await speak(text,'clerk');
+  if (call !== currentCall || call.ended) return;
+  talking(null,false);
+  if(call.ended || call.agent.S.done) return;
+  const r = call.agent.hear(text, meta);
+  if (r) {
+    await sleep(200);
+    if (call === currentCall && !call.ended) await agentSays(r);
+  }
+}
+async function agentSays(r){
+  const currentCall = call;
+  if(call.ended) return;
+  addMsg('agent', r.text); talking('agent', true);
+  await speak(r.text, 'agent');
+  if (call !== currentCall || call.ended) return;
+  talking(null, false);
+  if (call.ended) return;
+  enqueueClerk(call.clerk.onAgent({...r, booking: call.b}));
+  if (call.agent.S.done) {
+    setTimeout(() => { if (call === currentCall && !call.ended) endCall(); }, FAST ? 600 : 1200);
+  }
+}
+
+function endCall(forced){
+  if(!call || call.ended) return;
+  call.ended = true; clearInterval(call.timer); clearTimeout(call.ringTimeout);
+  if(synth) synth.cancel();
+  talking(null,false); $('#callStatus').textContent='通話結束';
+  const S = call.agent.S, b = call.b;
+  let outcome = forced || (S.confirmed ? 'ok' : (S.outcome || 'user_hangup'));
+  if(outcome==='ok' && !S.confirmed) outcome='user_hangup';
+  setTimeout(()=>{ $('#call').classList.remove('show'); document.body.style.overflow=''; showResult(outcome, S, b); }, FAST?50:1200);
+}
+$('#hangBtn').onclick = ()=> endCall(call && call.agent.S.confirmed ? null : 'user_hangup');
+$('#spkBtn').onclick = ()=>{ speakerOn=!speakerOn; $('#spkBtn').setAttribute('aria-pressed', String(speakerOn)); $('#spkBtn').classList.toggle('off', !speakerOn); if(!speakerOn && synth) synth.cancel(); };
+$('#startBtn').onclick = ()=>{ if(synth) synth.cancel(); startCall(); };
+
+/* =========================================================
+ * 通知：訂金通知、訂位成功通知
+ * ========================================================= */
+function toast({title, body, icon='🐶', app='貪吃狗訂位', sticky=false}){
+  const el = document.createElement('div'); el.className='toast';
+  el.innerHTML = `<div class="ic">${icon}</div><div style="flex:1;min-width:0"><div class="tt"><span>${app}</span><span>現在</span></div><b>${esc(title)}</b><p>${esc(body)}</p></div>`;
+  el.onclick = ()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),300); if(/取消/.test(title)) goTab('mine'); else { goTab('book'); setTimeout(()=>$('#result').scrollIntoView({behavior:'smooth'}),50); } };
+  $('#toasts').appendChild(el);
+  if(!sticky) setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),300); }, 6500);
+  return el;
+}
+function fmtDeadline(d){ return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+let cdTimer=null;
+/* =========================================================
+ * 我的訂位（僅保留於本頁）＋ 取消訂位
+ * ========================================================= */
+const myBk = [];
+const saveBk = () => renderMy();
+function upsertBk(rec){ const i=myBk.findIndex(x=>x.no===rec.no); if(i>=0) myBk[i]={...myBk[i],...rec}; else myBk.unshift(rec); saveBk(); }
+function renderMy(){
+  const list=$('#myList'), active=myBk.filter(x=>x.status!=='cancelled');
+  $('#myCount').textContent = active.length ? `${active.length} 筆有效` : '';
+  if(!myBk.length){ list.innerHTML='<div class="empty">目前沒有訂位，訂好後會出現在這裡，也可以從這裡取消。</div>'; return; }
+  const label={paid:'已付訂金', pending:'待付訂金', confirmed:'已訂位', cancelled:'已取消'};
+  list.innerHTML = myBk.map(x=>`<div class="bk s-${x.status}" data-no="${x.no}">
+      <div class="info"><b>${x.dateLabel} ${x.time}・${x.size} 位</b><span>${esc(x.sal)}・編號 ${x.no}</span></div>
+      <span class="stt ${x.status}">${label[x.status]||''}</span>
+      ${x.status==='cancelled' ? '' : '<button class="cx">取消訂位</button>'}
+    </div>`).join('');
+  list.querySelectorAll('.cx').forEach(btn=>{
+    btn.onclick=()=>{
+      if(!btn.classList.contains('sure')){ btn.classList.add('sure'); btn.textContent='確定取消？';
+        setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove('sure'); btn.textContent='取消訂位'; } }, 4000); return; }
+      cancelBk(btn.closest('.bk').dataset.no);
+    };
+  });
+}
+function cancelBk(no){
+  const x=myBk.find(r=>r.no===no); if(!x) return;
+  const wasPaid = x.status==='paid' && x.deposit>0;
+  x.status='cancelled'; x.cancelledAt=Date.now(); saveBk();
+  const R=$('#result');
+  if(R.dataset.no===no){ clearInterval(cdTimer); document.querySelectorAll('.toast').forEach(t=>t.remove());
+    R.innerHTML=`<div class="ncard" style="border-left-color:#B9AC9C"><h3>🗑️ 訂位已取消</h3><div class="meta">${x.dateLabel} ${x.time}・${x.size} 位・編號 ${no}${wasPaid?`<br>模擬已付 NT$${x.deposit.toLocaleString()} 已模擬退款`:''}</div></div>`; }
+  toast({title:'取消訂位通知', body:`已取消 禾光洋食 ${x.dateLabel} ${x.time}・${x.size} 位（${no}）`+(wasPaid?`，訂金 NT$${x.deposit.toLocaleString()} 已模擬退款`:''), icon:'🗑️'});
+}
+
+function showResult(outcome, S, b){
+  const R = $('#result'); R.classList.add('show'); clearInterval(cdTimer);
+  const sal = salutation(b.name,b.gender);
+  const t = S.finalTime, changed = t!==b.time;
+  const no = 'HG' + b.date.replace(/-/g,'').slice(2) + t.replace(':','') + String(b.phone).slice(-3);
+  R.dataset.no = outcome==='ok' ? no : '';
+  const rec = { no, date:b.date, dateLabel:b.dateLabel, time:t, size:b.size, sal, deposit:(S.deposit&&S.deposit.amount)||0 };
+  const kv = `<dl class="kv"><dt>餐廳</dt><dd>禾光洋食</dd><dt>日期</dt><dd>${b.dateLabel}</dd><dt>時間</dt><dd>${t}${changed?`（原 ${b.time}，店家建議改時段）`:''}</dd><dt>人數</dt><dd>${b.size} 位</dd><dt>訂位人</dt><dd>${esc(sal)}・${phoneFmt(b.phone)}</dd>${b.notes?`<dt>備註</dt><dd>${esc(b.notes)}</dd>`:''}</dl>`;
+  if(outcome==='ok' && S.deposit && S.deposit.amount){
+    const dl = S.deposit.deadline;
+    upsertBk({...rec, status:'pending'});
+    R.innerHTML = `<div class="ncard warn" id="depCard"><h3>💰 訂金通知</h3><div class="meta">禾光洋食已為您保留座位，請於期限內付款，逾時將自動取消</div>
+      <dl class="kv"><dt>訂金</dt><dd>NT$ ${S.deposit.amount.toLocaleString()}${S.deposit.per?`（每位 ${S.deposit.per} × ${b.size}）`:''}</dd><dt>付款期限</dt><dd>${fmtDeadline(dl)}・剩 <span class="countdown" id="cd"></span></dd></dl>
+      <div class="btns"><button class="btn pri" id="payBtn">模擬支付訂金</button></div></div>
+      <div class="ncard" style="border-left-color:#D9CBBB"><h3>📋 保留中的訂位</h3><div class="meta">付清訂金後即訂位成功</div>${kv}</div>`;
+    const tick=()=>{ const s=Math.max(0,Math.floor((dl-Date.now())/1000)); $('#cd') && ($('#cd').textContent=`${Math.floor(s/3600)} 小時 ${pad(Math.floor(s%3600/60))} 分 ${pad(s%60)} 秒`); };
+    tick(); cdTimer=setInterval(tick,1000);
+    const depToast = toast({title:'訂金通知', body:`禾光洋食 ${b.dateLabel} ${t}・${b.size} 位，請於 ${fmtDeadline(dl)} 前支付訂金 NT$${S.deposit.amount.toLocaleString()}`, icon:'💰', sticky:true});
+    $('#payBtn').onclick = ()=>{ $('#payBtn').disabled=true; $('#payBtn').textContent='模擬付款中…';
+      setTimeout(()=>{ clearInterval(cdTimer); depToast.classList.add('out'); setTimeout(()=>depToast.remove(),300); success(true); }, FAST?50:1200); };
+  } else if(outcome==='ok'){
+    success(false);
+  } else {
+    const why = { full:'店家該時段客滿，且沒有在你可接受範圍內的時段', deposit_refused:'店家要求訂金，依你的指示沒有訂', noanswer:'店家沒有接聽', unclear:'通話品質不佳、貪吃狗聽不清楚店員說的話', user_hangup:'通話在完成訂位前掛斷', hangup:'店家在確認前結束通話' }[outcome] || '未完成';
+    R.innerHTML = `<div class="ncard bad"><h3>😢 訂位未成功</h3><div class="meta">${why}</div>${kv}
+      <div class="btns"><button class="btn pri" id="retry">再打一次</button><button class="btn" id="edit">修改條件</button></div></div>`;
+    toast({title:'訂位未成功', body:`禾光洋食 ${b.dateLabel} ${b.time}：${why}`, icon:'😢'});
+    $('#retry').onclick = () => startCall(); $('#edit').onclick = ()=> { goTab('book'); scr.scrollTo({top:0,behavior:'smooth'}); };
+  }
+  setTimeout(()=>R.scrollIntoView({behavior:'smooth', block:'start'}), 100);
+
+  function success(paid){
+    upsertBk({...rec, status: paid?'paid':'confirmed'});
+    R.innerHTML = `<div class="ncard ok"><h3>🎉 模擬訂位完成</h3><div class="meta">訂位編號 ${no}　${paid?`<span class="paid">模擬已付 NT$${S.deposit.amount.toLocaleString()}</span>`:'無需訂金'}</div>${kv}
+      <div class="btns"><button class="btn okb" id="ics">加入行事曆</button><button class="btn" id="again">再訂一筆</button></div></div>`;
+    toast({title:'模擬訂位完成', body:`禾光洋食 ${b.dateLabel} ${t}・${b.size} 位・${sal}，訂位編號 ${no}`, icon:'🎉'});
+    $('#ics').onclick = ()=> downloadIcs(b, t, no);
+    $('#again').onclick = ()=>{ R.classList.remove('show'); scr.scrollTo({top:0,behavior:'smooth'}); };
+  }
+}
+function downloadIcs(b, t, no){
+  const [y,mo,d] = b.date.split('-'); const [h,mi]=t.split(':');
+  const s = `${y}${mo}${d}T${h}${mi}00`, e = new Date(+y, +mo-1, +d, +h+2, +mi);
+  const es = `${e.getFullYear()}${pad(e.getMonth()+1)}${pad(e.getDate())}T${pad(e.getHours())}${pad(e.getMinutes())}00`;
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//tanchigou//booking//ZH','BEGIN:VEVENT',`UID:${no}@tanchigou`,`DTSTART;TZID=Asia/Taipei:${s}`,`DTEND;TZID=Asia/Taipei:${es}`,
+    `SUMMARY:【示範】禾光洋食 ${b.size}位（${no}）`,`DESCRIPTION:貪吃狗訂位功能預覽，沒有實際訂位`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download=`禾光洋食_${b.date}.ics`; a.click();
+}
+
+/* 初始化預覽頁 */
+renderCal(); renderSlots(); update(); renderMy();
+
+/* ---------- 手機版：分頁切換、捲動 ---------- */
+const scr = $('#screen');
+function goTab(t){ $('#device').dataset.tab=t; document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t)); scr.scrollTo({top:0}); }
+document.querySelectorAll('#tabbar button').forEach(b=> b.onclick=()=>goTab(b.dataset.tab));
+const _renderMy = renderMy;
+renderMy = function(){ _renderMy(); const n = myBk.filter(x=>x.status!=='cancelled').length; const bd=$('#tabBadge'); bd.textContent=n; bd.classList.toggle('show', n>0); };
+renderMy();
+$('#spkBtn').classList.add('off');
+$('#spkBtn').setAttribute('aria-pressed', 'false');
+function quickPreview(){
+  if ($('#call').classList.contains('show')) return;
+  goTab('book');
+  const date = new Date(today);
+  date.setDate(date.getDate() + 1);
+  if (REST.closedDow.includes(date.getDay())) date.setDate(date.getDate() + 1);
+  st.view = new Date(date.getFullYear(), date.getMonth(), 1);
+  st.date = date;
+  st.meal = 'dinner';
+  st.time = '18:00';
+  st.size = 2;
+  $('#depositOk').value = 'yes';
+  document.querySelectorAll('#mealSeg button').forEach(button => {
+    button.classList.toggle('on', button.dataset.meal === st.meal);
+  });
+  renderCal();
+  renderSlots();
+  update();
+  startCall(true);
+}
+$('#quickStart').onclick = quickPreview;
+$('#heroStart').onclick = quickPreview;
+(function clock(){ const d=new Date(); $('#sbTime').textContent=`${d.getHours()}:${pad(d.getMinutes())}`; setTimeout(clock, 15000); })();
+</script>
+</div>
+</body>
+</html>

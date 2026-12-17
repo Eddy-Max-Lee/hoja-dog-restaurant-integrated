@@ -3006,6 +3006,11 @@ def index():
         }
     )
 
+@app.route("/u/booking-preview")
+def booking_preview():
+    return render_template("booking_preview.html")
+
+
 @app.route("/health/maps-key")
 def health_maps_key():
     status = _google_maps_key_status()

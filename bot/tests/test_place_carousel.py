@@ -208,6 +208,24 @@ def test_food_places_list_recommended_dishes(row):
     assert texts[texts.index("👑 推薦餐點") + 1] == "- 🍜 豚骨拉麵｜🍽️ 溏心蛋"
 
 
+def test_booking_preview_link_in_food_card_and_help_reply(monkeypatch):
+    monkeypatch.setenv("FOODIEDOG_WEB_BASE_URL", "https://example.com/platform/foodiedog")
+    expected = {
+        "type": "uri",
+        "label": "Hoja AI訂位助理 (搶先體驗)",
+        "uri": "https://example.com/platform/foodiedog/u/booking-preview",
+    }
+    food = linet._build_place_bubble(BAR, 0, "sid1")
+    hotel = linet._build_place_bubble(HOTEL, 0, "sid1")
+    help_reply = linet._handle_hoja_command(
+        linet._parse_hoja_command("/?"), source_type="user", user_id="Utest"
+    ).as_json_dict()
+
+    assert expected in _footer_actions(food)
+    assert expected not in _footer_actions(hotel)
+    assert expected in _footer_actions(help_reply["contents"]["contents"][1])
+
+
 @pytest.mark.parametrize(
     "website, label",
     [("https://www.facebook.com/theroof190", "打開FB"), ("https://inline.app/booking/x", "打開inline"), ("https://www.cuncyue.com/", "🌐 網站預約")],

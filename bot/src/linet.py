@@ -4233,6 +4233,17 @@ def _place_flex_button(action, color):
     return {"type": "button", "style": "primary", "color": color, "height": "sm", "action": action}
 
 
+def _booking_preview_button():
+    return _place_flex_button(
+        {
+            "type": "uri",
+            "label": "Hoja AI訂位助理 (搶先體驗)",
+            "uri": web_url("/u/booking-preview"),
+        },
+        FLEX_COLOR_PRIMARY,
+    )
+
+
 FOOD_PLACE_BADGES = {PLACE_BADGES["bar"], PLACE_BADGES["cafe"], PLACE_BADGES[PlaceType.RESTAURANT]}
 
 
@@ -4343,6 +4354,8 @@ def _build_place_bubble(row, index, sid, saved=False, notebook_name="", log_cont
         website_label = _website_button_label(website_uri)
         website_label = "🌐 網站預約" if website_label == "打開官網" else website_label
         buttons.append(_place_flex_button({"type": "uri", "label": website_label, "uri": website_uri}, FLEX_COLOR_WEBSITE_BUTTON))
+    if (emoji, type_label, color) in FOOD_PLACE_BADGES:
+        buttons.append(_booking_preview_button())
     buttons.append(_build_report_button(f"tg_report|sid={sid}|idx={index}"))
 
     return {
@@ -4849,6 +4862,11 @@ def _build_hoja_help_flex(source_type: str = ""):
             ],
         ),
     ]
+    contents[1]["footer"] = {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [_booking_preview_button()],
+    }
     if source_type == "group":
         contents.append(_build_help_section("Hoja群組專屬指令列表", group_pairs))
 
