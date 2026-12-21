@@ -15,7 +15,7 @@ import uuid
 from urllib.parse import quote as url_quote
 from difflib import SequenceMatcher
 from urllib.parse import parse_qs, urlencode, quote, urlsplit
-from itsdangerous import URLSafeSerializer, BadSignature
+from itsdangerous import URLSafeSerializer, URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 import psycopg2
 import requests
@@ -55,6 +55,13 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1, x_prefix=1)
 # twtools.xyz 上還有其他 Flask 服務，預設的 "session" cookie 名稱會互相覆蓋。
 app.config["SESSION_COOKIE_NAME"] = "foodiedog_session"
+# The join-Muse flow arrives through a cross-site redirect chain inside
+# embedded browsers (Muse app -> consent -> LINE login -> callback ->
+# consent). Lax cookies set/sent in that chain are not reliably kept,
+# so allow cross-site sending; Secure is required with SameSite=None
+# and production is HTTPS-only.
+app.config["SESSION_COOKIE_SAMESITE"] = "None"
+app.config["SESSION_COOKIE_SECURE"] = True
 # gunicorn 以 main:app 匯入，底部那段 app.run(debug=...) 不會執行，所以 app.debug 永遠是
 # False，而 Jinja 的 auto_reload 預設跟著 debug 走 —— 模板會被永久快取在 worker 記憶體裡，
 # 改了 templates/*.html 卻要重啟才會生效。明確打開，讓模板依 mtime 自動重新載入。
@@ -2503,6 +2510,35 @@ def _next_redirect_target(next_path: str) -> str:
     return _app_path(next_path)
 
 
+LINE_OAUTH_STATE_MAX_AGE = 600
+
+
+def _line_oauth_state_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(app.secret_key, salt="hoja-line-oauth-state")
+
+
+def _build_line_oauth_state(payload: dict) -> str:
+    """Stateless, server-signed OAuth state.
+
+    The session cookie set during the cross-site redirect chain
+    (Muse app -> consent -> /u/redirect -> LINE -> callback) is not
+    reliably sent back by embedded browsers, which made the callback
+    fail with "Invalid LINE OAuth state". A signed token carrying the
+    flow context (including `next`) removes the cookie dependency
+    while keeping CSRF protection: only this server can mint a valid
+    state, and it expires after LINE_OAUTH_STATE_MAX_AGE seconds.
+    """
+    return _line_oauth_state_serializer().dumps({"nonce": secrets.token_urlsafe(16), **payload})
+
+
+def _parse_line_oauth_state(state: str) -> dict | None:
+    try:
+        payload = _line_oauth_state_serializer().loads(state, max_age=LINE_OAUTH_STATE_MAX_AGE)
+    except (BadSignature, SignatureExpired):
+        return None
+    return payload if isinstance(payload, dict) and payload.get("nonce") else None
+
+
 def _google_maps_api_key() -> str:
     maps_key = (os.getenv("GOOGLE_MAPS_API_KEY") or "").strip()
     if maps_key and not maps_key.startswith("REPLACE_WITH_"):
@@ -3288,7 +3324,18 @@ def line_redirect():
     if not channel_id:
         return "LINE_LOGIN_CHANNEL_ID (or LINE_CHANNEL_ID) is not configured", 500
 
-    state = secrets.token_urlsafe(24)
+    state = _build_line_oauth_state({
+        "has_center": has_query_center,
+        "via": via,
+        "lat": center_lat,
+        "lng": center_lng,
+        "notebook_id": notebook_id,
+        "chat_context": chat_context,
+        "chat_group_id": chat_group_id,
+        "focus_title": focus_title,
+        "focus_address": focus_address,
+        "next": next_path,
+    })
     session["line_oauth_state"] = state
     session["line_oauth_has_center"] = has_query_center
     session["line_oauth_via"] = via
@@ -3360,11 +3407,18 @@ def line_redirect_callback():
     code = request.args.get("code", "")
     state = request.args.get("state", "")
     expected_state = session.pop("line_oauth_state", "")
+    # Prefer the signed stateless state; fall back to the session copy
+    # for logins started before this change.
+    oauth_ctx = _parse_line_oauth_state(state)
+    if oauth_ctx is None and expected_state and state == expected_state:
+        oauth_ctx = {}
+    # Stash for the post-login section below.
+    session["_line_oauth_ctx"] = oauth_ctx or {}
 
     if not code:
         print("[line-oauth] callback-missing-code")
         return "Missing authorization code", 400
-    if not expected_state or state != expected_state:
+    if oauth_ctx is None:
         print(
             "[line-oauth] callback-invalid-state "
             f"expected_set={bool(expected_state)} got={state[:8]}"
@@ -3426,16 +3480,17 @@ def line_redirect_callback():
 
     session["line_user_id"] = line_user_id
     session["line_display_name"] = str(profile_json.get("displayName") or "").strip()
-    has_query_center = bool(session.pop("line_oauth_has_center", False))
-    via = str(session.pop("line_oauth_via", "") or "").strip().lower()
-    center_lat = _parse_float(session.pop("line_oauth_lat", None), None)
-    center_lng = _parse_float(session.pop("line_oauth_lng", None), None)
-    focus_title = session.pop("line_oauth_focus_title", "")
-    focus_address = session.pop("line_oauth_focus_address", "")
-    notebook_id = session.pop("line_oauth_notebook_id", "")
+    oauth_ctx = session.pop("_line_oauth_ctx", {}) or {}
+    has_query_center = bool(oauth_ctx.get("has_center", session.pop("line_oauth_has_center", False)))
+    via = str(oauth_ctx.get("via", session.pop("line_oauth_via", "")) or "").strip().lower()
+    center_lat = _parse_float(oauth_ctx.get("lat", session.pop("line_oauth_lat", None)), None)
+    center_lng = _parse_float(oauth_ctx.get("lng", session.pop("line_oauth_lng", None)), None)
+    focus_title = oauth_ctx.get("focus_title", session.pop("line_oauth_focus_title", ""))
+    focus_address = oauth_ctx.get("focus_address", session.pop("line_oauth_focus_address", ""))
+    notebook_id = oauth_ctx.get("notebook_id", session.pop("line_oauth_notebook_id", ""))
     chat_context, chat_group_id = _normalize_chat_context(
-        session.pop("line_oauth_chat_context", ""),
-        session.pop("line_oauth_chat_group_id", ""),
+        oauth_ctx.get("chat_context", session.pop("line_oauth_chat_context", "")),
+        oauth_ctx.get("chat_group_id", session.pop("line_oauth_chat_group_id", "")),
     )
     if not _is_valid_notebook_id(notebook_id):
         notebook_id = ""
@@ -3454,7 +3509,7 @@ def line_redirect_callback():
         finally:
             if conn is not None:
                 conn.close()
-    next_path = session.pop("line_oauth_next", "")
+    next_path = oauth_ctx.get("next", session.pop("line_oauth_next", ""))
     if _is_safe_next_path(next_path):
         return redirect(_next_redirect_target(next_path), code=302)
 
