@@ -208,6 +208,11 @@ class AuthConfig:
     refresh_token_lifetime: int = 30 * 24 * 3600
     code_lifetime: int = 90
     consent_lifetime: int = 300
+    # Where to send a signed-out user from the consent page, e.g.
+    # "https://twtools.xyz/u/redirect" (the web LINE Login entry). The
+    # consent path is appended as ?next=... so login returns here.
+    # Must be a site-relative path or same-origin as the issuer.
+    login_url: str = ""
 
 
 class HojaAuthorization:
@@ -350,6 +355,26 @@ class HojaAuthorization:
                           expires_in=self.cfg.access_token_lifetime,
                           scope=claims["scope"], refresh_token=refresh)
 
+    def _login_redirect(self, ident: str):
+        """302 to the Hoja login page, returning to this consent request.
+
+        Only a site-relative login_url or one on the issuer origin is
+        honoured, and `next` is built here from the pending-request id, so
+        neither value can become an open redirect.
+        """
+        login_url = (self.cfg.login_url or "").strip()
+        if not login_url or not re.fullmatch(r"[A-Za-z0-9_-]+", ident or ""):
+            return None
+        parts = urlsplit(login_url)
+        if parts.scheme or parts.netloc:
+            issuer = urlsplit(self.cfg.issuer)
+            if (parts.scheme, parts.netloc) != (issuer.scheme, issuer.netloc):
+                return None
+        elif not login_url.startswith("/") or login_url.startswith("//"):
+            return None
+        target = _with_query(login_url, next=f"/oauth/consent?request={ident}")
+        return RedirectResponse(target, status_code=302, headers=PRIVATE_HEADERS)
+
     # ---- consent ----------------------------------------------------------
     async def consent(self, request: Request):
         if request.method == "GET":
@@ -359,6 +384,9 @@ class HojaAuthorization:
                 return HTMLResponse("授權請求已失效，請回應用程式重新連線。", 400, PRIVATE_HEADERS)
             subject = await self.authenticator(request)
             if not subject:
+                login = self._login_redirect(ident)
+                if login:
+                    return login
                 return HTMLResponse("請先登入貪吃狗後再重新連線。", 401, PRIVATE_HEADERS)
             scopes = "、".join(pending["scopes"])
             html = (

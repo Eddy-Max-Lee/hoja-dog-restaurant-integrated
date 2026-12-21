@@ -25,7 +25,11 @@ python tests/smoke_mcp.py
 ## 生產接線（待人類決定，骨架未接）
 
 1. 簽章金鑰注入（比照 FoodCall systemd credentials）。
-2. authenticator 接 web 的 LINE Login／Google 登入 session。
+2. authenticator 用 `web_session.make_web_session_authenticator(FLASK_SECRET_KEY)`
+   讀 web 的 `foodiedog_session` cookie（`session["line_user_id"]`），
+   secret 必須與 web 共用同一份；`AuthConfig.login_url` 設
+   `https://twtools.xyz/u/redirect`，未登入的同意頁會自動跳 LINE 登入、
+   登入後帶回 `/oauth/consent`。用戶入口是帳號頁的「加入 Muse」按鈕。
 3. `Store` 與 `PlaceRepository` 的 PostgreSQL 實作。
 4. 網域、TLS、Nginx location、systemd 服務。
 

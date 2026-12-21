@@ -87,3 +87,26 @@ def test_path_builders_prefix_inside_a_mounted_request():
         assert main._build_user_map_url(USER_ID) == f"{PREFIX}/u/{USER_ID}"
         assert main._build_restaurant_detail_url(USER_ID, "loc1") == f"{PREFIX}/u/{USER_ID}/restaurants/loc1"
     assert main._build_user_map_url(USER_ID) == f"/u/{USER_ID}"
+
+
+def test_oauth_consent_next_is_not_prefixed(client):
+    # 加入 Muse: after LINE login the user returns to the MCP consent page
+    # at the site root, not under the web app mount prefix.
+    with patch("web.main._current_user_id", return_value=USER_ID):
+        response = client.get(
+            "/u/redirect",
+            query_string={"next": "/oauth/consent?request=req123"},
+            headers=PREFIX_HEADERS,
+        )
+    assert response.status_code == 302
+    assert urlparse(response.headers["Location"]).path == "/oauth/consent"
+
+
+def test_external_next_is_rejected(client):
+    with patch("web.main._current_user_id", return_value=USER_ID):
+        response = client.get(
+            "/u/redirect",
+            query_string={"next": "//evil.example/oauth/consent"},
+            headers=PREFIX_HEADERS,
+        )
+    assert "evil.example" not in response.headers["Location"]
