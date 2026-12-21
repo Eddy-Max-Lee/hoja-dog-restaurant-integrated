@@ -2483,7 +2483,24 @@ def _build_user_map_url(
 
 def _is_safe_next_path(next_path: str) -> bool:
     text = str(next_path or "").strip()
-    return bool(text.startswith("/") and not text.startswith("//"))
+    return bool(
+        text.startswith("/")
+        and not text.startswith("//")
+        and "\\" not in text
+        and all(ord(ch) > 0x20 for ch in text)
+    )
+
+
+def _next_redirect_target(next_path: str) -> str:
+    """Where a validated `next` goes after login.
+
+    App pages live under the mount prefix; the MCP OAuth consent page
+    (/oauth/consent) is served at the site root by the hoja-mcp service,
+    so it must not gain the /platform/foodiedog prefix.
+    """
+    if next_path == "/oauth/consent" or next_path.startswith("/oauth/consent?"):
+        return next_path
+    return _app_path(next_path)
 
 
 def _google_maps_api_key() -> str:
@@ -3239,7 +3256,7 @@ def line_redirect():
                 if conn is not None:
                     conn.close()
         if next_path:
-            return redirect(_app_path(next_path), code=302)
+            return redirect(_next_redirect_target(next_path), code=302)
         if has_query_center:
             return redirect(
                 _build_user_map_url(
@@ -3439,7 +3456,7 @@ def line_redirect_callback():
                 conn.close()
     next_path = session.pop("line_oauth_next", "")
     if _is_safe_next_path(next_path):
-        return redirect(_app_path(next_path), code=302)
+        return redirect(_next_redirect_target(next_path), code=302)
 
     if has_query_center and center_lat is not None and center_lng is not None:
         return redirect(
