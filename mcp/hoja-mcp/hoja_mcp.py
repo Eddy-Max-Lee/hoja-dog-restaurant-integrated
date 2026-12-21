@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from typing import Any, Optional, Protocol
+from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
@@ -48,7 +49,7 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
     provider = HojaAuthorization(config, store, authenticator, cimd_fetcher)
     verifier = TokenVerifier(config, store, provider.key.public_key())
     metadata_url = config.issuer + "/.well-known/oauth-protected-resource" + \
-        "/" + diary_resource.rstrip("/").rsplit("/", 1)[-1]
+        urlsplit(diary_resource).path.rstrip("/")
 
     def claims(ctx: Context) -> Optional[dict]:
         request = ctx.request_context.request

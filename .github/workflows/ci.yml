@@ -38,3 +38,14 @@ jobs:
           bot/tests/test_place_carousel.py
           bot/tests/test_database_ig_line_replies.py
           bot/tests/test_instagram_share_and_cookie_retry.py
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r mcp/hoja-mcp/requirements.txt
+      - run: python -m unittest discover -s mcp/hoja-mcp/tests -v
+      - run: python mcp/hoja-mcp/tests/smoke_mcp.py

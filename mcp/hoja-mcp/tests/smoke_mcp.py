@@ -5,6 +5,7 @@ Run: python tests/smoke_mcp.py
 """
 import asyncio
 import sys
+import socket
 import threading
 import time
 from pathlib import Path
@@ -20,31 +21,31 @@ from mcp.client.streamable_http import streamable_http_client
 from hoja_auth import AuthConfig, SQLiteStore
 from hoja_mcp import DIARY_SCOPES, InMemoryPlaceRepository, build_app
 
-ISSUER = "http://127.0.0.1:8791"
-DIARY = ISSUER + "/diary/mcp"
-
-
 async def authenticator(request):
     return "hoja:user:smoke"
 
 
 async def main():
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    issuer = f"http://127.0.0.1:{listener.getsockname()[1]}"
+    diary = issuer + "/diary/mcp"
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = key.private_bytes(serialization.Encoding.PEM,
                             serialization.PrivateFormat.PKCS8,
                             serialization.NoEncryption())
-    config = AuthConfig(issuer=ISSUER, resources={DIARY: DIARY_SCOPES},
+    config = AuthConfig(issuer=issuer, resources={diary: DIARY_SCOPES},
                         signing_key_pem=pem)
     app, provider = build_app(config, SQLiteStore(), authenticator,
-                              InMemoryPlaceRepository(), DIARY)
+                              InMemoryPlaceRepository(), diary)
     token = provider._issue(
-        {"client_id": "smoke", "resource": DIARY, "scopes": ["diary:read"],
+        {"client_id": "smoke", "resource": diary, "scopes": ["diary:read"],
          "subject": "hoja:user:smoke", "redirect_uri": "https://x.test/cb",
          "code_challenge": "x" * 43, "state": None},
         family="smoke").access_token
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8791,
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=listener.getsockname()[1],
                                            log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
     thread.start()
     for _ in range(50):
         if server.started:
@@ -53,7 +54,7 @@ async def main():
     import httpx
     http_client = httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"},
                                     trust_env=False)
-    async with streamable_http_client(ISSUER + "/mcp", http_client=http_client) as (read, write, _):
+    async with streamable_http_client(issuer + "/mcp", http_client=http_client) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools = [t.name for t in (await session.list_tools()).tools]
@@ -66,6 +67,8 @@ async def main():
             print("search_places:", found.structuredContent)
             assert found.structuredContent["places"]
     server.should_exit = True
+    thread.join(timeout=5)
+    listener.close()
     print("SMOKE_OK")
 
 

@@ -90,6 +90,7 @@ class Store:
     def get_pending(self, ident): raise NotImplementedError
     def pop_pending(self, ident): raise NotImplementedError
     def put_code(self, code_hash, expires_at, payload: dict): raise NotImplementedError
+    def get_code(self, code_hash): raise NotImplementedError
     def pop_code(self, code_hash): raise NotImplementedError
     def put_refresh(self, token_hash, family, expires_at, payload: dict): raise NotImplementedError
     def get_refresh(self, token_hash): raise NotImplementedError
@@ -145,13 +146,19 @@ class SQLiteStore(Store):
                         (code_hash, expires_at, json.dumps(payload)))
         self.db.commit()
 
-    def pop_code(self, code_hash):
+    def get_code(self, code_hash):
         row = self.db.execute("SELECT expires_at,data FROM codes WHERE code_hash=?", (code_hash,)).fetchone()
-        self.db.execute("DELETE FROM codes WHERE code_hash=?", (code_hash,))
-        self.db.commit()
         if not row or row[0] <= time.time():
             return None
-        return json.loads(row[1])
+        return {"expires_at": row[0], "payload": json.loads(row[1])}
+
+    def pop_code(self, code_hash):
+        # Serialize consumption across workers sharing the SQLite database.
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            record = self.get_code(code_hash)
+            self.db.execute("DELETE FROM codes WHERE code_hash=?", (code_hash,))
+        return record["payload"] if record else None
 
     def put_refresh(self, token_hash, family, expires_at, payload):
         self.db.execute("INSERT OR REPLACE INTO refresh VALUES (?,?,?,0,?)",
@@ -217,7 +224,6 @@ class HojaAuthorization:
         self.kid = hashlib.sha256(der).hexdigest()[:32]
         self.jwk = jwt.algorithms.RSAAlgorithm.to_jwk(public, as_dict=True)
         self.jwk.update(kid=self.kid, alg="RS256", use="sig")
-        self._codes = {}  # SDK AuthorizationCode objects, keyed by code hash
 
     # ---- client registry -------------------------------------------------
     async def get_client(self, client_id):
@@ -285,11 +291,20 @@ class HojaAuthorization:
         return _with_query(self.cfg.issuer + "/oauth/consent", request=ident)
 
     async def load_authorization_code(self, client, authorization_code):
-        return self._codes.get(_hash(authorization_code))
+        record = self.store.get_code(_hash(authorization_code))
+        if record is None:
+            return None
+        payload = record["payload"]
+        return AuthorizationCode(
+            code=authorization_code, scopes=payload["scopes"],
+            expires_at=record["expires_at"], client_id=payload["client_id"],
+            code_challenge=payload["code_challenge"],
+            redirect_uri=payload["redirect_uri"], redirect_uri_provided_explicitly=True,
+            resource=payload["resource"], subject=payload["subject"],
+        )
 
     async def exchange_authorization_code(self, client, authorization_code):
         payload = self.store.pop_code(_hash(authorization_code.code))
-        self._codes.pop(_hash(authorization_code.code), None)
         if payload is None:
             raise TokenError("invalid_grant", "Code expired or already used")
         return self._issue(payload, family=secrets.token_urlsafe(16))
@@ -385,13 +400,6 @@ class HojaAuthorization:
             code = secrets.token_urlsafe(32)
             payload = dict(pending, subject=subject)
             self.store.put_code(_hash(code), time.time() + self.cfg.code_lifetime, payload)
-            self._codes[_hash(code)] = AuthorizationCode(
-                code=code, scopes=pending["scopes"],
-                expires_at=time.time() + self.cfg.code_lifetime,
-                client_id=pending["client_id"], code_challenge=pending["code_challenge"],
-                redirect_uri=pending["redirect_uri"], redirect_uri_provided_explicitly=True,
-                resource=pending["resource"], subject=subject,
-            )
             fields["code"] = code
         else:
             fields["error"] = "access_denied"

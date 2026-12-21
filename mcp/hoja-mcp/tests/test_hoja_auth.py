@@ -2,6 +2,8 @@ import asyncio
 import base64
 import hashlib
 import secrets
+import re
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -177,6 +179,51 @@ class HojaAuthTests(unittest.IsolatedAsyncioTestCase):
             location = r.headers.get("location", "")
             self.assertIn("error=", location)
             self.assertNotIn("code=", location)
+
+    async def test_challenge_metadata_identifies_diary_resource(self):
+        for resources in ({DIARY: DIARY_SCOPES}, self.config.resources):
+            with self.subTest(resources=resources):
+                config = AuthConfig(issuer=ISSUER, resources=resources,
+                                    signing_key_pem=self.config.signing_key_pem)
+                app, _ = build_app(config, self.store, authenticator,
+                                   InMemoryPlaceRepository(), DIARY)
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                             base_url=ISSUER) as c:
+                    challenge = await c.post("/mcp", json={})
+                    metadata_url = re.search(
+                        r'resource_metadata="([^"]+)"',
+                        challenge.headers["www-authenticate"]).group(1)
+                    metadata = await c.get(metadata_url)
+                    self.assertEqual(metadata.status_code, 200)
+                    self.assertEqual(metadata.json()["resource"], DIARY)
+                    self.assertEqual(metadata.json()["scopes_supported"], DIARY_SCOPES)
+
+    async def test_authorization_code_survives_store_reopen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "auth.sqlite")
+            first_store = SQLiteStore(path)
+            app, _ = build_app(self.config, first_store, authenticator,
+                               InMemoryPlaceRepository(), DIARY)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url=ISSUER) as c:
+                client_id = await self.register(c)
+                code, verifier = await self.authorize(
+                    c, client_id, "https://claude.test/callback", DIARY, "diary:read")
+            first_store.db.close()
+            second_store = SQLiteStore(path)
+            try:
+                app, _ = build_app(self.config, second_store, authenticator,
+                                   InMemoryPlaceRepository(), DIARY)
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                             base_url=ISSUER) as c:
+                    response = await self.exchange(
+                        c, client_id, "https://claude.test/callback", code, verifier, DIARY)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    replay = await self.exchange(
+                        c, client_id, "https://claude.test/callback", code, verifier, DIARY)
+                    self.assertEqual(replay.status_code, 400)
+            finally:
+                second_store.db.close()
 
     async def test_unauthorized_mcp_401(self):
         async with self.client() as c:
