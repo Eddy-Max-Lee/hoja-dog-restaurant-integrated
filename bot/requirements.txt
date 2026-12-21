@@ -11,3 +11,5 @@ ipython
 youtube-transcript-api
 
 numpy>=1.20
+
+Pillow>=10

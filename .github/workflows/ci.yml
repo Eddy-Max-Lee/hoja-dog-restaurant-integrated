@@ -6,6 +6,20 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hoja
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: hoja
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hoja"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       PYTHONPATH: .:bot/src:web
       FLASK_SECRET_KEY: ci-only-flask-secret
@@ -38,3 +52,14 @@ jobs:
           bot/tests/test_place_carousel.py
           bot/tests/test_database_ig_line_replies.py
           bot/tests/test_instagram_share_and_cookie_retry.py
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r mcp/hoja-mcp/requirements.txt
+      - run: python -m unittest discover -s mcp/hoja-mcp/tests -v
+      - run: python mcp/hoja-mcp/tests/smoke_mcp.py
