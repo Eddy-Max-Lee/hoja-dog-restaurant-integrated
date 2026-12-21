@@ -32,7 +32,7 @@ EnvironmentFile=${ENV_FILE}
 Environment=HOJA_ENV_FILE=${ENV_FILE}
 Environment=PYTHONPATH=${ROOT_DIR}/bot/src
 Environment=HOJA_IMAGE_DIR=${ROOT_DIR}/bot/image
-ExecStart=${GUNICORN} -w 2 -b 127.0.0.1:8000 --chdir ${ROOT_DIR}/bot/src linet:app
+ExecStart=${GUNICORN} --preload -w 2 -b 127.0.0.1:8000 --chdir ${ROOT_DIR}/bot/src linet:app
 Restart=always
 RestartSec=3
 

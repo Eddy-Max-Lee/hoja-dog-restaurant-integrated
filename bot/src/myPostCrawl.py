@@ -712,15 +712,14 @@ class PostManager:
         opt.add_argument("--disable-gpu")
         opt.add_argument("--headless")
         try:
-            browser = webdriver.Chrome(options=opt)
-            browser.set_page_load_timeout(12)
-            try:
-                browser.get(url)
-            except TimeoutException:
-                browser.execute_script("window.stop();")
-            time.sleep(2)
-            html_content = browser.page_source
-            browser.quit()
+            with webdriver.Chrome(options=opt) as browser:
+                browser.set_page_load_timeout(12)
+                try:
+                    browser.get(url)
+                except TimeoutException:
+                    browser.execute_script("window.stop();")
+                time.sleep(2)
+                html_content = browser.page_source
         except WebDriverException as err:
             print(f"webdriver error: {err}")
         return html_content
@@ -1043,37 +1042,36 @@ class PostManager:
         opt.add_argument("--disable-gpu")
         opt.add_argument("--headless")
         try:
-            browser = webdriver.Chrome(options=opt)
-            browser.set_page_load_timeout(12)
-            if cookies:
+            with webdriver.Chrome(options=opt) as browser:
+                browser.set_page_load_timeout(12)
+                if cookies:
+                    try:
+                        browser.get("https://www.facebook.com/")
+                        for name, value in (cookies or {}).items():
+                            if not str(name).strip():
+                                continue
+                            browser.add_cookie({
+                                "name": str(name),
+                                "value": str(value),
+                                "domain": ".facebook.com",
+                                "path": "/",
+                            })
+                    except Exception as err:
+                        print(f"webdriver cookie inject error: {err}")
                 try:
-                    browser.get("https://www.facebook.com/")
-                    for name, value in (cookies or {}).items():
-                        if not str(name).strip():
-                            continue
-                        browser.add_cookie({
-                            "name": str(name),
-                            "value": str(value),
-                            "domain": ".facebook.com",
-                            "path": "/",
-                        })
-                except Exception as err:
-                    print(f"webdriver cookie inject error: {err}")
-            try:
-                browser.get(url)
-            except TimeoutException:
-                browser.execute_script("window.stop();")
-            try:
-                WebDriverWait(browser, 5).until(
-                    lambda drv: drv.execute_script("return document.readyState") in {"interactive", "complete"}
-                )
-            except Exception:
-                pass
-            PostManager._dismiss_facebook_modal(browser)
-            PostManager._scroll_facebook_page(browser, rounds=2)
-            time.sleep(2)
-            html_content = browser.page_source
-            browser.quit()
+                    browser.get(url)
+                except TimeoutException:
+                    browser.execute_script("window.stop();")
+                try:
+                    WebDriverWait(browser, 5).until(
+                        lambda drv: drv.execute_script("return document.readyState") in {"interactive", "complete"}
+                    )
+                except Exception:
+                    pass
+                PostManager._dismiss_facebook_modal(browser)
+                PostManager._scroll_facebook_page(browser, rounds=2)
+                time.sleep(2)
+                html_content = browser.page_source
         except WebDriverException as err:
             print(f"webdriver error: {err}")
         return html_content

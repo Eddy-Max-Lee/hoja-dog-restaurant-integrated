@@ -9,7 +9,6 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from myHuggin import HugginManager
-import myHuggin
 
 
 class _FakeCompletions:
@@ -86,7 +85,7 @@ def test_openai_compatible_client_has_short_timeout_and_no_sdk_retries(monkeypat
     manager.openai_api_key = ""
     manager.base_url = "https://router.huggingface.co/v1"
     manager.ai_request_timeout = 7.0
-    monkeypatch.setattr(myHuggin, "OpenAI", fake_openai)
+    monkeypatch.setattr("openai.OpenAI", fake_openai)
 
     client, model = manager._build_client_and_model(manager.model)
 

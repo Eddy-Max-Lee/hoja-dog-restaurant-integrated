@@ -5,10 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import google.generativeai as genai
 import psycopg2
 from psycopg2 import sql
-from openai import OpenAI
 
 import agicto_provider
 from env_loader import load_env, required_secret
@@ -558,6 +556,8 @@ class HugginManager:
         return result
 
     def _new_openai_client(self, base_url, api_key):
+        from openai import OpenAI
+
         return OpenAI(
             base_url=base_url,
             api_key=api_key,
@@ -587,6 +587,8 @@ class HugginManager:
     def _gemini_generate_text(self, prompt: str) -> str:
         if not self.gemini_api_key:
             raise RuntimeError("gemini_api_key missing")
+        import google.generativeai as genai
+
         genai.configure(api_key=self.gemini_api_key)
         model = genai.GenerativeModel(self.gemini_model)
         response = model.generate_content(

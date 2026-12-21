@@ -28,18 +28,9 @@ class GmapManager:
 
         opt.add_argument('--headless')
 
-        browser = webdriver.Chrome(options=opt)
-
-
-        browser.get(url)
-        #time.sleep(1)
-
-
-        html_content = browser.page_source
-
-
-        browser.quit()
-
+        with webdriver.Chrome(options=opt) as browser:
+            browser.get(url)
+            html_content = browser.page_source
 
         soup = BeautifulSoup(html_content, 'html.parser')
 

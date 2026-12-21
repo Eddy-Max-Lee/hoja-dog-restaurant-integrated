@@ -112,6 +112,9 @@ TW_TIMEZONE = timezone(timedelta(hours=8))
 
 @app.after_request
 def _protect_private_notebook_response(response):
+    # Only allowlisted, public help artwork is identical for every account.
+    if request.endpoint == "hoja_help_image" and response.status_code in (200, 304):
+        return response
     user_id = _current_user_id()
     if user_id:
         response.headers["Cache-Control"] = "private, no-store"
