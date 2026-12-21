@@ -125,7 +125,7 @@ def test_success_message_is_copyable_text_followed_by_button_only_flex():
         for button in _collect_buttons(messages[1].contents.as_json_dict())
     ]
     # 食記排第一，文案帶當前食記名；沒有名稱時退回「在食記中瀏覽」
-    assert labels == ["在食記中瀏覽", "在 Google 地圖打開", "一鍵撥號", "打開官網"]
+    assert labels == ["在食記中瀏覽", "在 Google 地圖打開", "一鍵撥號", "打開官網", "Hoja AI訂位助理 (搶先體驗)", "💚 分享給好友"]
 
 
 def test_pill_rows_pack_by_width_and_cycle_colors():
@@ -174,7 +174,9 @@ def test_invalid_website_is_omitted_but_valid_map_survives():
         website="javascript:alert(1)",
     )
     buttons = _collect_buttons(flex.contents.as_json_dict())
-    assert [button["action"]["uri"] for button in buttons] == ["https://maps.example/store"]
+    assert buttons[0]["action"]["uri"] == "https://maps.example/store"
+    assert buttons[2]["action"]["label"] == "💚 分享給好友"
+    assert len(buttons) == 3
 
 
 def _flex_button_labels(payloads):

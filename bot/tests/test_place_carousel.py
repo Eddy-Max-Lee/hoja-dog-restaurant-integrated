@@ -174,7 +174,7 @@ def test_carousel_has_one_card_per_place_with_save_video_map_site_and_report():
     assert "☎️ 039057988" in body_text
     actions = _footer_actions(hotel)
     assert [action["label"] for action in actions] == [
-        "🦴 收藏到［宜蘭三天兩夜］", "📱 原始貼文", "➤ 開始導航", "🅿️ 停車地圖", "☎️ 電話預約", "🌐 網站預約", "🚩 回報錯誤",
+        "🦴 收藏到［宜蘭三天兩夜］", "📱 原始貼文", "➤ 開始導航", "🅿️ 停車地圖", "☎️ 電話預約", "🌐 網站預約", "Hoja AI訂位助理 (搶先體驗)", "💚 分享給好友", "🚩 回報錯誤",
     ]
     assert actions[0]["data"] == "tg_place|sid=sid1|act=save|idx=0"
     assert actions[1]["uri"] == REEL
@@ -183,7 +183,13 @@ def test_carousel_has_one_card_per_place_with_save_video_map_site_and_report():
     assert actions[3]["uri"].startswith("https://twtools.xyz/u/parking?")
     assert actions[4]["uri"] == "tel:039057988"
     assert actions[5]["uri"] == "https://www.cuncyue.com/"
-    assert all(button["style"] == "primary" for button in hotel["footer"]["contents"])
+    buttons = hotel["footer"]["contents"]
+    assert buttons[0]["style"] == "primary" and buttons[0]["color"] == "#E28B2E"
+    assert [(button["backgroundColor"], button["contents"][0]["color"]) for button in buttons[1:] if button["type"] == "box"] == [
+        ("#FFF1D7", "#805A30"), ("#E6F1F8", "#366C87"),
+        ("#E9F2F5", "#427B91"), ("#F1EDFA", "#8B557F"),
+        ("#EEEAF7", "#7662A1"), ("#E3F5E9", "#23754B"), ("#FFF1EE", "#A65655"),
+    ]
     assert actions[-1]["data"] == "tg_report|sid=sid1|idx=0"
     assert "村却國際溫泉酒店" in message.alt_text
 
@@ -222,7 +228,7 @@ def test_booking_preview_link_in_food_card_and_help_reply(monkeypatch):
     ).as_json_dict()
 
     assert expected in _footer_actions(food)
-    assert expected not in _footer_actions(hotel)
+    assert expected in _footer_actions(hotel)
     assert expected in _footer_actions(help_reply["contents"]["contents"][1])
 
 
@@ -570,3 +576,30 @@ def test_google_review_summary_is_shown_in_full():
 def test_google_review_summary_keeps_bullets_without_duplicating_them():
     texts = _body_texts(dict(HOTEL, google_gemini_summary="- 餐點很受歡迎。\n- 服務偶有延遲。"))
     assert texts[texts.index("💬 Google 評論總結") + 1] == "- 餐點很受歡迎。\n- 服務偶有延遲。"
+
+
+def test_shared_hotel_preserves_demo_and_reshare_without_sender_state(monkeypatch, tmp_path):
+    import place_share
+    monkeypatch.setenv("FOODIEDOG_SHARE_DIR", str(tmp_path))
+    monkeypatch.setenv("FOODIEDOG_SHARE_LIFF_ID", "test")
+    monkeypatch.setenv("FOODIEDOG_SHARE_PICKER_ENABLED", "1")
+    monkeypatch.setenv("FLASK_SECRET_KEY", "test")
+    row = dict(HOTEL, 評語="飯店貼文摘要", google_gemini_summary="Google 顧客評論")
+    original = linet._build_place_bubble(row, 0, "private-session", saved=True, notebook_name="private-name",
+                                         log_context={"notebook_id": "private-id", "chat_type": "group",
+                                                      "chat_group_id": "private-group"})
+    uri = _footer_actions(original)[-2]["uri"]
+    assert uri.startswith("https://liff.line.me/test?p=")
+    place = place_share.resolve_token(uri.split("?p=")[1])
+    shared = place_share.shared_message(place)["contents"]
+    assert shared["header"] == original["header"]
+    assert shared["body"] == original["body"]
+    assert "private-" not in str(place) and "location_id" not in str(place)
+    actions = _footer_actions(shared)
+    assert [a["label"] for a in actions[1:]] == [a["label"] for a in _footer_actions(original)[1:]]
+    assert all(a["type"] == "uri" for a in actions)
+    assert actions[-3]["uri"].endswith("/u/booking-preview")
+    assert actions[-2]["uri"] == uri
+    assert actions[-1]["uri"].endswith(place["key"])
+    assert actions[0]["label"] == "🦴 收藏到［我的食記］"
+    assert place_share.shared_message(place)["contents"] == shared

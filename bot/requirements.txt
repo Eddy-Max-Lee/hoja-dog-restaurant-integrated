@@ -9,3 +9,5 @@ google-generativeai
 psycopg2-binary
 ipython
 youtube-transcript-api
+
+numpy>=1.20

@@ -21,6 +21,8 @@ import psycopg2
 import requests
 from collections import Counter
 from collections.abc import Mapping
+from collections import OrderedDict
+from html import escape as xml_escape
 from psycopg2 import sql
 from psycopg2.extras import RealDictCursor
 
@@ -40,6 +42,11 @@ from hoja_place_core import ImportRequest, PlaceCandidate
 from hoja_place_core.repository import PlaceRepository
 from hoja_place_core.service import PlaceImportService
 from parking_cache import fetch_nearby_parking_lots
+import place_share
+if __package__:
+    from .booking_voice_filter import filter_voai_wav
+else:
+    from booking_voice_filter import filter_voai_wav
 
 app = Flask(__name__)
 # nginx 會把 /platform/foodiedog 前綴拿掉再轉過來，並用 X-Forwarded-Prefix 告知前綴。
@@ -3006,9 +3013,172 @@ def index():
         }
     )
 
+@app.get("/u/share-place")
+def share_place():
+    # LIFF first visits the endpoint with liff.state, then restores ?p= after init.
+    token = request.args.get("p", "")
+    place = None
+    if token and len(token) <= 1000:
+        try:
+            place = place_share.resolve_token(token)
+        except BadSignature:
+            pass
+    if not place and (token or "liff.state" not in request.args):
+        return "分享連結無效，請回到貪吃狗重新分享。", 400
+    response = make_response(render_template(
+        "share_place.html", place=place, liff_id=os.getenv("FOODIEDOG_SHARE_LIFF_ID"),
+        message=place_share.shared_message(place) if place else None,
+        fallback=place_share.native_share(place) if place else None,
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 @app.route("/u/booking-preview")
 def booking_preview():
     return render_template("booking_preview.html")
+
+
+_BOOKING_AZURE_VOICES = {
+    "agent": "zh-TW-HsiaoChenNeural",
+    "clerk": "zh-TW-YunJheNeural",
+}
+_BOOKING_VOAI_VOICES = {
+    "clerk": ("佑希", "聊天"),
+}
+_booking_azure_cache = OrderedDict()
+_booking_voai_cache = OrderedDict()
+
+
+def _booking_voai_speech(data):
+    key = os.getenv("VOAI_API", "").strip()
+    if not key:
+        return None
+    role, text = data.get("role"), data.get("text")
+    if role not in _BOOKING_VOAI_VOICES or not isinstance(text, str):
+        return None
+    text = " ".join(text.split())
+    if not 1 <= len(text) <= 240:
+        return None
+    speaker, style = _BOOKING_VOAI_VOICES[role]
+    cache_key = (speaker, style, text)
+    private = data.get("private") is True
+    if not private and cache_key in _booking_voai_cache:
+        _booking_voai_cache.move_to_end(cache_key)
+        return Response(_booking_voai_cache[cache_key], mimetype="audio/wav", headers={
+            "Cache-Control": "private, no-store", "X-Audio-Provider": "VOAI", "X-Audio-Cache": "HIT",
+        })
+    try:
+        audio = requests.post(
+            "https://connect.voai.ai/TTS/Speech",
+            json={"version": "Sota+", "text": text, "speaker": speaker, "style": style, "speed": 1},
+            headers={"x-api-key": key, "x-output-format": "wav"},
+            timeout=(3, 15),
+        )
+    except requests.RequestException:
+        return None
+    if not audio.ok or not audio.content.startswith(b"RIFF") or audio.content[8:12] != b"WAVE":
+        return None
+    filtered = filter_voai_wav(audio.content)
+    if not private:
+        _booking_voai_cache[cache_key] = filtered
+        _booking_voai_cache.move_to_end(cache_key)
+        while len(_booking_voai_cache) > 40:
+            _booking_voai_cache.popitem(last=False)
+    return Response(filtered, mimetype="audio/wav", headers={
+        "Cache-Control": "private, no-store", "X-Audio-Provider": "VOAI",
+        "X-Audio-Cache": "BYPASS" if private else "MISS",
+    })
+
+
+def _booking_azure_endpoint(region):
+    configured = os.getenv("AZURE_SPEECH_ENDPOINT", "").strip()
+    if not configured:
+        return f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+    parsed = urlsplit(configured)
+    if (parsed.scheme != "https" or not parsed.hostname
+            or not parsed.hostname.endswith(".cognitiveservices.azure.com")
+            or parsed.username or parsed.password or parsed.port
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
+        raise ValueError("AZURE_SPEECH_ENDPOINT must be the resource base URL")
+    return f"https://{parsed.hostname}/tts/cognitiveservices/v1"
+
+
+def _booking_azure_speech(data):
+    key = os.getenv("AZURE_SPEECH_KEY", "").strip()
+    region = os.getenv("AZURE_SPEECH_REGION", "").strip().lower()
+    if not key or not re.fullmatch(r"[a-z0-9-]+", region):
+        return None
+    role, text = data.get("role"), data.get("text")
+    if role not in _BOOKING_AZURE_VOICES or not isinstance(text, str):
+        return jsonify(error="invalid speech request"), 400
+    text = " ".join(text.split())
+    if not 1 <= len(text) <= 240:
+        return jsonify(error="invalid speech length"), 400
+    voice = _BOOKING_AZURE_VOICES[role]
+    cache_key = (region, voice, text)
+    private = data.get("private") is True
+    if not private and cache_key in _booking_azure_cache:
+        _booking_azure_cache.move_to_end(cache_key)
+        return Response(_booking_azure_cache[cache_key], mimetype="audio/wav", headers={
+            "Cache-Control": "private, no-store", "X-Audio-Provider": "Azure", "X-Audio-Cache": "HIT",
+        })
+    ssml = (f'<speak version="1.0" xml:lang="zh-TW">'
+            f'<voice name="{voice}">{xml_escape(text)}</voice></speak>')
+    try:
+        audio = requests.post(
+            _booking_azure_endpoint(region),
+            data=ssml.encode("utf-8"),
+            headers={
+                "Ocp-Apim-Subscription-Key": key,
+                "Content-Type": "application/ssml+xml",
+                "X-Microsoft-OutputFormat": "riff-16khz-16bit-mono-pcm",
+                "User-Agent": "FoodieDogBookingPreview",
+            },
+            timeout=(2, 12),
+        )
+    except (requests.RequestException, ValueError):
+        return jsonify(error="speech unavailable"), 503
+    if not audio.ok or not audio.content.startswith(b"RIFF") or audio.content[8:12] != b"WAVE":
+        return jsonify(error="speech unavailable"), 503
+    if not private:
+        _booking_azure_cache[cache_key] = audio.content
+        _booking_azure_cache.move_to_end(cache_key)
+        while len(_booking_azure_cache) > 40:
+            _booking_azure_cache.popitem(last=False)
+    return Response(audio.content, mimetype="audio/wav", headers={
+        "Cache-Control": "private, no-store",
+        "X-Audio-Provider": "Azure",
+        "X-Audio-Cache": "BYPASS" if private else "MISS",
+    })
+
+
+@app.post("/u/booking-preview/audio")
+def booking_preview_audio():
+    if request.content_length is None or request.content_length > 4096:
+        return jsonify(error="invalid speech request"), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="invalid speech request"), 400
+    if data.get("locale") == "zh-TW":
+        if data.get("role") == "clerk":
+            voai_response = _booking_voai_speech(data)
+            if voai_response is not None:
+                return voai_response
+        azure_response = _booking_azure_speech(data)
+        if azure_response is not None:
+            return azure_response
+    try:
+        audio = requests.post("http://127.0.0.1:8791/speech", json=data, timeout=(0.3, 7))
+    except requests.RequestException:
+        return jsonify(error="speech unavailable"), 503
+    if not audio.ok:
+        return jsonify(error="speech unavailable"), audio.status_code
+    return Response(audio.content, mimetype="audio/wav", headers={
+        "Cache-Control": "private, no-store",
+        "X-Audio-Cache": audio.headers.get("X-Audio-Cache", ""),
+    })
 
 
 @app.route("/health/maps-key")

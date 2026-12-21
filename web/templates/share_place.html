@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>貪吃狗｜分享地點</title>
+<style>
+body{background:#f5f2ec;color:#422f24;font:16px/1.5 system-ui;margin:0;padding:16px}
+main{margin:auto;max-width:380px}
+article{background:#fff7ec;border:1px solid #eadfcf;border-radius:18px;overflow:hidden}
+header{color:white;font-weight:bold;padding:10px 16px}
+section{padding:16px;overflow-wrap:anywhere}
+p{margin:5px 0;white-space:pre-line;font-size:14px}
+hr{border:0;border-top:1px solid #eadfcf;margin:10px 0}
+nav{padding:0 12px 12px}
+a,button{display:block;box-sizing:border-box;width:100%;text-align:center;font:inherit;font-weight:600;border:0;border-radius:9px;background:#23754b;color:white;padding:10px;text-decoration:none;margin-top:6px}
+button[hidden]{display:none}
+#status{text-align:center;margin:10px auto}
+.fallback{background:transparent;color:#23754b;text-decoration:underline;font-weight:400}
+</style>
+<main>
+<p id="status" role="status">正在開啟 LINE 分享…</p>
+{% if place %}
+{% set bubble = message.contents %}
+<article>
+{% if bubble.header %}<header style="background:{{ bubble.header.backgroundColor }}">{{ bubble.header.contents[0].text }}</header>{% endif %}
+<section>
+{% for item in bubble.body.contents %}
+{% if item.type == 'separator' %}<hr>{% else %}
+<p style="color:{{ item.color|default('#422f24') }};font-size:{{ '20px' if loop.first else '13px' if item.size == 'xs' else '14px' }};font-weight:{{ item.weight|default('normal') }}">{{ item.text }}</p>
+{% endif %}
+{% endfor %}
+</section>
+<nav>
+{% for item in bubble.footer.contents %}
+{% if item.action.label == '💚 分享給好友' %}
+<button hidden style="background:#e3f5e9;color:#23754b">💚 分享給好友</button>
+{% else %}
+<a href="{{ item.action.uri }}" style="background:{{ item.backgroundColor or item.color }};color:{{ item.contents[0].color if item.type == 'box' else '#fff' }}">{{ item.action.label }}</a>
+{% endif %}
+{% endfor %}
+</nav>
+</article>
+<a class="fallback" href="{{ fallback }}">分享文字和地圖連結</a>
+{% endif %}
+</main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const message = {{ message|tojson }};
+const statusText = document.querySelector('#status');
+const button = document.querySelector('button');
+async function pick() {
+  button.hidden = true;
+  try {
+    const result = await liff.shareTargetPicker([message]);
+    if (result && result.status === 'success') {
+      statusText.textContent = '已分享地點圖卡';
+      if (liff.isInClient()) liff.closeWindow();
+    } else {
+      statusText.textContent = '可以再次選擇分享對象。';
+    }
+  } catch {
+    statusText.textContent = '目前無法分享圖卡，請改用文字分享。';
+  } finally {
+    button.hidden = false;
+  }
+}
+async function start() {
+  try {
+    await liff.init({liffId: {{ liff_id|tojson }}});
+    if (!message) return;
+    if (button && liff.isLoggedIn() && liff.isApiAvailable('shareTargetPicker')) {
+      button.onclick = pick;
+      await pick();
+      return;
+    }
+  } catch {}
+  if (button) {
+    button.hidden = false;
+    button.onclick = () => document.querySelector('.fallback').click();
+  }
+  statusText.textContent = message ? '請用文字和地圖連結分享。' : '請回到 LINE 重新開啟分享。';
+}
+start();
+</script>
+</html>

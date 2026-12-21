@@ -64,10 +64,14 @@ section.card h2 .val{margin-left:auto;font-weight:500;color:var(--brand-d);font-
 .field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FFFDF9;outline:none;font-size:15px}
 .field input:focus,.field textarea:focus{border-color:var(--brand)}
 .field .err{font-size:12px;color:var(--bad);margin-top:4px;min-height:0}
-.gender{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.gender button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px;font-size:15px}
-.gender button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand-d);font-weight:700}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.identity{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.identity button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px;font-size:15px}
+.identity button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand-d);font-weight:700}
+.deposit-choice{border:0;padding:0;margin:0 0 14px;min-width:0}
+.deposit-choice legend{font-size:14px;font-weight:600;padding:0}
+.deposit-choice label{display:flex;align-items:center;gap:10px;padding:12px;margin-top:7px;border:1px solid var(--line);border-radius:10px;background:#fffdf9;font-size:15px}
+.deposit-choice label:has(:checked){background:#fff2e3;border-color:var(--brand);color:var(--brand-d);font-weight:600}
+.deposit-choice input{width:18px;height:18px;margin:0;accent-color:var(--brand)}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(251,246,238,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 .bottom .in{max-width:480px;margin:0 auto}
 .summary{font-size:13px;color:var(--muted);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,6 +108,11 @@ section.card h2 .val{margin-left:auto;font-weight:500;color:var(--brand-d);font-
 .msg.sys{justify-content:center}
 .msg.sys .b{background:rgba(255,255,255,.1);font-size:12px;padding:6px 10px;color:#F5E6D3}
 .msg.think .b{opacity:.75;font-style:italic}
+.call .replay{display:none}
+.replay-log summary{cursor:pointer;font-weight:700}
+.replay-log .msg.sys .b{color:var(--ink, #3B2A1E);background:#F4E9DC}
+.replay-log .replay{min-height:36px;padding:4px 10px;border:1px solid #D9CBBB;border-radius:10px;background:#FFF6EA;color:#3B2A1E;cursor:pointer}
+.audio-notice{margin:6px auto;text-align:center;font-size:12px}
 .ctrl{display:flex;justify-content:center;gap:28px;padding:14px 16px calc(20px + env(safe-area-inset-bottom))}
 .ctrl button{width:62px;height:62px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
 .ctrl button.off{opacity:.45}
@@ -284,7 +293,7 @@ header.top .preview-pill{margin-bottom:5px}
 
   <section class="card" id="previewStart">
     <button class="preview-quick" type="button" id="quickStart">一鍵體驗模擬訂位</button>
-    <p class="preview-note">使用示範資料體驗通話及訂位結果，無須登入，也不會撥打電話或扣款。</p>
+    <p class="preview-note">可在第 4 步更改訂位人、手機和貪吃狗的身分。無須登入，也不會撥打電話或扣款。</p>
   </section>
 
   <section class="card" id="myBox">
@@ -323,29 +332,42 @@ header.top .preview-pill{margin-bottom:5px}
   </section>
 
   <section class="card">
-    <h2><span class="n">4</span>示範聯絡資料</h2>
-    <p class="preview-contact">林小姐・0900-000-000</p>
+    <h2><span class="n">4</span>訂位資料</h2>
+    <div class="field">
+      <label for="contactName">訂位人（含稱謂）</label>
+      <input id="contactName" value="林小姐" required maxlength="24" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="contactPhone">聯絡手機</label>
+      <input id="contactPhone" type="tel" inputmode="tel" value="0900-000-000" required maxlength="16" autocomplete="off">
+      <div class="err" id="contactError" aria-live="polite"></div>
+    </div>
+    <div class="field">
+      <label id="identityLabel">貪吃狗的身分</label>
+      <div class="identity" role="group" aria-labelledby="identityLabel">
+        <button type="button" data-role="secretary" class="on" aria-pressed="true">你的秘書</button>
+        <button type="button" data-role="self" aria-pressed="false">代表你本人</button>
+      </div>
+    </div>
+    <p class="preview-contact" id="identityPreview"></p>
+    <p class="preview-note">建議使用示範資料。貪吃狗的語音由 Microsoft Azure 合成，店家由 VOAI 合成，無法使用時改用 Azure。台詞可能包含姓名、電話和特殊需求。全程模擬，不會撥號。</p>
   </section>
 
   <section class="card">
     <h2><span class="n">5</span>交給貪吃狗的指示<span class="val">選填</span></h2>
-    <div class="row2">
-      <div class="field">
-        <label for="flex">客滿時可接受改時間</label>
-        <select id="flex">
-          <option value="0">不接受，原時段</option>
-          <option value="30" selected>前後 30 分鐘內</option>
-          <option value="60">前後 60 分鐘內</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="depositOk">需付訂金時</label>
-        <select id="depositOk">
-          <option value="yes" selected>模擬接受訂金條件</option>
-          <option value="no">不付，就不訂</option>
-        </select>
-      </div>
+    <div class="field">
+      <label for="flex">客滿時可接受改時間</label>
+      <select id="flex">
+        <option value="0">不接受，原時段</option>
+        <option value="30" selected>前後 30 分鐘內</option>
+        <option value="60">前後 60 分鐘內</option>
+      </select>
     </div>
+    <fieldset class="deposit-choice">
+      <legend>如果店家要求付訂金</legend>
+      <label><input type="radio" name="deposit" id="depositOk" value="yes" checked>可以付訂金，繼續模擬訂位</label>
+      <label><input type="radio" name="deposit" id="skipDeposit" value="no">需要付訂金就先不訂</label>
+    </fieldset>
     <div class="field" style="margin-bottom:0">
       <label for="notes">特殊需求</label>
       <input id="notes" placeholder="例如：需要一張兒童椅、有人對蝦過敏">
@@ -353,6 +375,11 @@ header.top .preview-pill{margin-bottom:5px}
   </section>
 
   <div class="result" id="result"></div>
+  <details class="card replay-log" id="replayLog" hidden>
+    <summary>重聽模擬通話</summary>
+    <div id="replayTranscript"></div>
+    <p class="audio-notice" id="replayAudioNotice" role="status"></p>
+  </details>
 </main>
 </div>
 
@@ -378,17 +405,18 @@ header.top .preview-pill{margin-bottom:5px}
     <div class="parties">
       <div class="party">
         <div class="av" id="avAgent"><svg class="dog" id="dogCall" width="70" height="70"><use href="#dog"/></svg></div>
-        <div class="nm">貪吃狗</div><div class="sub">AI 訂位代理人</div>
+        <div class="nm">貪吃狗</div><div class="sub" id="agentRole">AI 訂位代理人</div>
       </div>
       <div class="wave" id="wave"><i></i><i></i><i></i><i></i></div>
       <div class="party">
         <div class="av" id="avClerk"><svg width="64" height="64"><use href="#shop"/></svg></div>
-        <div class="nm">禾光洋食</div><div class="sub" id="clerkSub">店員</div>
+        <div class="nm">禾光洋食</div><div class="sub" id="clerkSub">老闆</div>
       </div>
     </div>
-    <div class="status"><span id="callStatus">撥號中…</span><small><span class="mode-pill" id="modePill"><i></i><span id="modeText">內建模擬店員</span></span>　<span id="callTimer">00:00</span></small></div>
+    <div class="status"><span id="callStatus">撥號中…</span><small><span class="mode-pill" id="modePill"><i></i><span id="modeText">AI 合成語音</span></span>　<span id="callTimer">00:00</span></small></div>
   </div>
   <div class="transcript" id="transcript" role="log" aria-label="模擬通話記錄"></div>
+  <p class="audio-notice" id="callAudioNotice" role="status"></p>
   <div class="ctrl">
     <div><button id="spkBtn" aria-label="喇叭"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button><label>喇叭</label></div>
     <div><button class="hang" id="hangBtn" aria-label="掛斷"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1a1 1 0 0 1-.56.9 11.5 11.5 0 0 0-2.66 1.85 1 1 0 0 1-1.41 0L.29 13.08a1 1 0 0 1 0-1.41C3.34 8.77 7.46 7 12 7s8.66 1.77 11.71 4.67a1 1 0 0 1 0 1.41l-2.48 2.49a1 1 0 0 1-1.41 0 11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9z"/></svg></button><label>掛斷</label></div>
@@ -412,7 +440,7 @@ const REST = { name:'禾光洋食', closedDow:[1],
 /* ---------- state ---------- */
 const today = new Date(); today.setHours(0,0,0,0);
 const maxDay = new Date(today); maxDay.setDate(maxDay.getDate()+60);
-const st = { view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, meal:'dinner', time:null, size:2, gender:null };
+const st = { view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, meal:'dinner', time:null, size:2, identity:'secretary' };
 
 /* ---------- helpers ---------- */
 const pad = n => String(n).padStart(2,'0');
@@ -424,10 +452,9 @@ const fromMin = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
 function tSpeak(t){ const [h,m]=t.split(':').map(Number); const h12=h>12?h-12:h;
   const pre = h<11?'早上':h<14?'中午':h<17?'下午':'晚上';
   return `${pre}${h12}點${m===0?'':m===30?'半':m+'分'}`; }
-const phoneDigits = s => s.replace(/\D/g,'');
+const phoneDigits = s => s.normalize('NFKC').replace(/[\s-]/g,'');
 const phoneFmt = d => d.length===10 ? `${d.slice(0,4)}-${d.slice(4,7)}-${d.slice(7)}` : d;
 const phoneSpeak = d => `${d.slice(0,4).split('').join(' ')}，${d.slice(4,7).split('').join(' ')}，${d.slice(7).split('').join(' ')}`;
-function salutation(name, g){ const n=name.trim(); const sur = /^[\u4e00-\u9fff]/.test(n) ? n[0] : n.split(/\s+/).pop(); return sur + (g||''); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---------- inline calendar ---------- */
@@ -472,9 +499,26 @@ $('#plus').onclick=()=>{ st.size=Math.min(12,st.size+1); update(); };
 function booking(){
   return { date: st.date && ymd(st.date), dateLabel: st.date && dLabel(st.date), dateSpeak: st.date && dSpeak(st.date),
     dow: st.date && st.date.getDay(), meal: st.meal, time: st.time, size: st.size,
-    name: '林小禾', gender: '小姐', phone: '0900000000',
-    flex: +$('#flex').value, depositOk: $('#depositOk').value==='yes', notes: $('#notes').value.trim() };
+    name: $('#contactName').value.trim(), phone: phoneDigits($('#contactPhone').value), identity: st.identity,
+    flex: +$('#flex').value, depositOk: $('#depositOk').checked, notes: $('#notes').value.trim() };
 }
+function introduction(b){
+  return b.identity === 'self' ? '您好，我想訂' : `您好，我是${b.name}的秘書，想代訂`;
+}
+function contactError(b){
+  if (!b.name) return '請填寫訂位人';
+  if (!/^09[0-9]{8}$/.test(b.phone)) return '請輸入 09 開頭的 10 碼手機號碼';
+  return '';
+}
+$('#contactName').oninput = $('#contactPhone').oninput = update;
+document.querySelectorAll('.identity button').forEach(button => button.onclick = () => {
+  st.identity = button.dataset.role;
+  document.querySelectorAll('.identity button').forEach(item => {
+    item.classList.toggle('on', item === button);
+    item.setAttribute('aria-pressed', String(item === button));
+  });
+  update();
+});
 function update(){
   const b = booking();
   $('#vDate').textContent = b.date ? b.dateLabel : '未選擇';
@@ -482,33 +526,255 @@ function update(){
   $('#size').textContent = st.size; $('#vSize').textContent = st.size+' 位';
   $('#minus').disabled = st.size<=1; $('#plus').disabled = st.size>=12;
   $('#sizeHint').textContent = '1–12 位・訂金每位 200 元';
-  const ok = b.date && b.time;
+  const error = contactError(b);
+  $('#contactError').textContent = error;
+  $('#identityPreview').textContent = b.name ? '「' + introduction(b) + '……」' : '';
+  const ok = b.date && b.time && !error;
   $('#startBtn').disabled = !ok;
-  const miss = [!b.date && '日期', !b.time && '時間'].filter(Boolean);
+  const miss = [!b.date && '日期', !b.time && '時間', error && '聯絡資料'].filter(Boolean);
   $('#summary').innerHTML = ok
-    ? `<b>${b.dateLabel} ${b.time}・${b.size} 位</b>・${esc(salutation(b.name,b.gender))}・${phoneFmt(b.phone)}`
+    ? `<b>${b.dateLabel} ${b.time}・${b.size} 位</b>・${esc(b.name)}・${phoneFmt(b.phone)}`
     : `還差：${miss.join('、')}`;
 }
 
 /* =========================================================
  * 語音（TTS）
  * ========================================================= */
-let speakerOn = false;
+let speakerOn = true;
 const synth = window.speechSynthesis;
-let voices = []; function loadVoices(){ voices = synth ? synth.getVoices().filter(v=>/zh[-_](TW|HK|CN)|cmn/i.test(v.lang)) : []; }
-if(synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
-function pickVoice(idx){ const tw = voices.filter(v=>/TW/i.test(v.lang)); const pool = tw.length?tw:voices; return pool.length ? pool[idx % pool.length] : null; }
-function speak(text, who){
-  const fallback = Math.min(6000, 400 + text.length*(FAST?8:125));
-  if(!speakerOn || !synth || !voices.length) return new Promise(r=>setTimeout(r, speakerOn? fallback : FAST ? 40 : Math.min(1050, 300 + text.length * 15)));
-  return new Promise(res=>{
-    const u = new SpeechSynthesisUtterance(text.replace(/AI/g,'A I'));
-    u.lang='zh-TW'; const v = pickVoice(who==='agent'?0:1); if(v) u.voice=v;
-    u.rate = who==='agent'?1.45:1.35; u.pitch = who==='agent'?1.25:0.9;
-    let done=false; const fin=()=>{ if(!done){done=true;res();} };
-    u.onend=fin; u.onerror=fin; setTimeout(fin, fallback+4000);
-    synth.speak(u);
+const audioUrl = {{ url_for('booking_preview_audio') | tojson }};
+const cachedClips = new Map();
+let audioContext;
+let activeVoice;
+const lineIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && /Line\//i.test(navigator.userAgent);
+let lineAudio;
+let lineAudioUrl;
+
+function primeLineAudio(){
+  if (!lineIOS) return;
+  lineAudio ||= new Audio();
+  // Use the same media element for the tap and every later voice clip. iOS
+  // WebViews can reject a new element started after the tap has completed.
+  const samples = new Uint8Array(1600);
+  const header = new DataView(new ArrayBuffer(44));
+  const word = (offset, value) => { for (let i = 0; i < 4; i++) header.setUint8(offset + i, value.charCodeAt(i)); };
+  word(0, 'RIFF'); header.setUint32(4, 36 + samples.length, true);
+  word(8, 'WAVE'); word(12, 'fmt '); header.setUint32(16, 16, true);
+  header.setUint16(20, 1, true); header.setUint16(22, 1, true);
+  header.setUint32(24, 8000, true); header.setUint32(28, 16000, true);
+  header.setUint16(32, 2, true); header.setUint16(34, 16, true);
+  word(36, 'data'); header.setUint32(40, samples.length, true);
+  lineAudioUrl = URL.createObjectURL(new Blob([header.buffer, samples], {type:'audio/wav'}));
+  lineAudio.src = lineAudioUrl;
+  lineAudio.play().catch(() => {});
+}
+
+function playLineAudio(clip, signal){
+  return new Promise(resolve => {
+    const player = lineAudio ||= new Audio();
+    player.pause();
+    if (lineAudioUrl) URL.revokeObjectURL(lineAudioUrl);
+    lineAudioUrl = URL.createObjectURL(clip);
+    player.src = lineAudioUrl;
+    player.playbackRate = 1;
+    const finish = ok => {
+      signal.removeEventListener('abort', stop);
+      player.onended = player.onerror = null;
+      player.pause();
+      resolve(ok);
+    };
+    const stop = () => finish(false);
+    signal.addEventListener('abort', stop, {once:true});
+    player.onended = () => finish(true);
+    player.onerror = stop;
+    player.play().catch(stop);
   });
+}
+
+function enableAudio(){
+  if (lineIOS) { primeLineAudio(); return; }
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  audioContext ||= new Context();
+  audioContext.resume().catch(() => {});
+}
+function stopVoice(){
+  activeVoice?.abort();
+}
+function playClip(clip, signal){
+  if (audioContext.state !== 'running') return false;
+  return new Promise(resolve => {
+    const source = audioContext.createBufferSource();
+    source.buffer = clip;
+    source.playbackRate.value = 1;
+    source.connect(audioContext.destination);
+    const stop = () => source.stop();
+    source.onended = () => {
+      signal.removeEventListener('abort', stop);
+      source.disconnect();
+      resolve(!signal.aborted);
+    };
+    signal.addEventListener('abort', stop, {once:true});
+    source.start();
+  });
+}
+function microsoftTaiwanVoice(voices, role){
+  const options = role === 'agent' ? ['yating', 'hanhan', 'hsiaochen', 'hsiaoyu'] : ['zhiwei', 'yunjhe'];
+  const taiwanVoices = voices.filter(voice => /^(zh|cmn)([-_]hant)?[-_]tw$/i.test(voice.lang)
+    && /microsoft/i.test(voice.name + ' ' + voice.voiceURI));
+  for (const name of options) {
+    const voice = taiwanVoices.find(candidate => (candidate.name + ' ' + candidate.voiceURI)
+      .replace(/[\s_-]/g, '').toLowerCase().includes(name));
+    if (voice) return voice;
+  }
+  return null;
+}
+function taiwanVoice(voices, role){
+  const localTaiwanVoices = voices.filter(voice => voice.localService
+    && /^(zh|cmn)([-_]hant)?[-_]tw$/i.test(voice.lang));
+  if (!localTaiwanVoices.length) return null;
+  const microsoft = microsoftTaiwanVoice(localTaiwanVoices, role);
+  if (microsoft) return microsoft;
+  const preferred = role === 'agent' ? ['mei-jia', 'ting-ting'] : ['zhi-wei', 'zhiwei'];
+  for (const name of preferred) {
+    const voice = localTaiwanVoices.find(candidate => (candidate.name + ' ' + candidate.voiceURI)
+      .toLowerCase().includes(name));
+    if (voice) return voice;
+  }
+  return localTaiwanVoices[0];
+}
+function availableVoices(){
+  const voices = synth?.getVoices() ?? [];
+  if (voices.some(voice => /^(zh|cmn)([-_]hant)?[-_]tw$/i.test(voice.lang))) return Promise.resolve(voices);
+  if (!synth?.addEventListener) return Promise.resolve(voices);
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      synth.removeEventListener('voiceschanged', finish);
+      resolve(synth.getVoices());
+    };
+    const timer = setTimeout(finish, 800);
+    synth.addEventListener('voiceschanged', finish, {once:true});
+  });
+}
+function speechPhrases(text, role){
+  const clerk = role === 'clerk';
+  if (clerk) {
+    // Join familiar phrases only in speech. Keep booking details and captions intact.
+    text = text.replace(/好的，(?=請|幫|跟)/g, '好的')
+      .replace('謝謝您，再見', '謝謝您再見')
+      .replace('還有位子。請問', '還有位子，請問')
+      .replace('另外跟您說明，', '另外跟您說明');
+  }
+  const sentencePause = clerk ? 125 : 360;
+  const clausePause = clerk ? 60 : 200;
+  const phrases = [];
+  let start = 0;
+  for (const mark of text.matchAll(/[，、；：。！？!?…]+/g)) {
+    const end = mark.index + mark[0].length;
+    const left = text.slice(start, mark.index).trim();
+    const right = text.slice(end).trim();
+    if (!left || !right) continue;
+    const sentenceEnd = /[。！？!?…]/.test(mark[0]);
+    // Let the voice read short lists and telephone-number groups in one breath.
+    if (!sentenceEnd && (left.length < 7 || right.length < 7 || mark[0] === '、'
+        || /\d$/.test(left.replace(/\s/g, '')) && /^\d/.test(right))) continue;
+    phrases.push({text: sentenceEnd ? left + mark[0] : left, pause: sentenceEnd ? sentencePause : clausePause});
+    start = end;
+  }
+  const remaining = text.slice(start).trim();
+  if (remaining) phrases.push({text: remaining, pause: 0});
+  return phrases;
+}
+function pauseVoice(ms, signal){
+  if (!ms || signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, Q.has('fast') ? Math.min(ms,60) : ms);
+    signal.addEventListener('abort', finish, {once:true});
+  });
+}
+function speakUtterance(text, voice, signal){
+  return new Promise(resolve => {
+    const utterance = new SpeechSynthesisUtterance(text.replace(/AI/g,'A I'));
+    utterance.rate = 1;
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    const finish = ok => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+      resolve(ok);
+    };
+    const stop = () => { synth.cancel(); finish(false); };
+    const timer = setTimeout(stop, Math.max(7000, text.length * 350));
+    utterance.onend = () => finish(!signal.aborted);
+    utterance.onerror = () => finish(false);
+    signal.addEventListener('abort', stop, {once:true});
+    try { synth.speak(utterance); }
+    catch { finish(false); }
+  });
+}
+async function speakLocally(text, voice, signal, role){
+  if (!voice || signal.aborted || !window.SpeechSynthesisUtterance) return false;
+  for (const phrase of speechPhrases(text, role)) {
+    if (signal.aborted || !await speakUtterance(phrase.text, voice, signal)) return false;
+    await pauseVoice(phrase.pause, signal);
+  }
+  return !signal.aborted;
+}
+async function speak(text, role, replay = false){
+  if (!speakerOn && !replay) return sleep(Math.min(1050, 300 + text.length * 15));
+  stopVoice();
+  const controller = new AbortController();
+  const {signal} = controller;
+  activeVoice = controller;
+  const notice = $(replay ? '#replayAudioNotice' : '#callAudioNotice');
+  notice.textContent = '';
+  try {
+    if (!replay) $('#modeText').textContent = 'AI 合成語音';
+    if (lineIOS || audioContext?.state === 'running') {
+      const key = role + ':' + text;
+      try {
+        let clip = cachedClips.get(key);
+        if (!clip) {
+          const response = await fetch(audioUrl, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({role, text, locale:'zh-TW', private: call?.b.name !== '林小姐' ||
+              call?.b.phone !== '0900000000' || !!call?.b.notes}), signal
+          });
+          if (response.status === 424) {
+            notice.textContent = '這句目前沒有可用的台灣華語語音。';
+            if (!replay) await sleep(Math.min(1050, 300 + text.length * 15));
+            return;
+          }
+          if (!response.ok) throw new Error('Audio unavailable');
+          clip = lineIOS ? await response.blob()
+            : await audioContext.decodeAudioData(await response.arrayBuffer());
+          if (cachedClips.size >= 40) cachedClips.delete(cachedClips.keys().next().value);
+          cachedClips.set(key, clip);
+        }
+        if (signal.aborted || await (lineIOS
+          ? playLineAudio(clip, signal)
+          : playClip(clip, signal))) return;
+      } catch {
+        if (signal.aborted) return;
+      }
+    }
+    const voices = lineIOS ? [] : await availableVoices();
+    const selectedVoice = lineIOS ? null : taiwanVoice(voices, role);
+    if (selectedVoice && !replay) $('#modeText').textContent = '台灣華語';
+    if (await speakLocally(text, selectedVoice, signal, role) || signal.aborted) return;
+    notice.textContent = lineIOS
+      ? 'LINE 無法播放聲音。請點右上角「在 Safari 開啟」，或點通話紀錄旁的「播放」重試。'
+      : '找不到可用的台灣華語語音。請在 iPhone 的語音設定下載中文（台灣）聲音後重試。';
+    await sleep(Math.min(1050, 300 + text.length * 15));
+  } finally {
+    if (activeVoice === controller) activeVoice = null;
+  }
 }
 
 /* =========================================================
@@ -557,9 +823,10 @@ function cnBig(s){ let total=0, cur=0; for(const c of s){ if(c in CN && c!=='十
 function makeAgent(b){
   const S = { gaveContact:false, finalTime:b.time, deposit:null, awaitDeposit:false, confirmed:false, askOther:0, huh:0,
               asked:false, gaveNeeds:false, triedConfirm:false, done:false, outcome:null, waitedOnce:false };
-  const sal = salutation(b.name, b.gender);
-  const contactLine = () => { S.gaveContact=true; return `訂位人是${sal}，電話是 ${phoneSpeak(b.phone)}。`; };
-  const req = () => `您好，我想訂 ${b.dateSpeak} ${tSpeak(b.time)}，${b.size}位，請問還有位子嗎？`;
+  const self = b.identity === 'self';
+  const sal = self ? '我' : b.name;
+  const contactLine = () => { S.gaveContact=true; return `${self ? '我是' : '訂位人是'}${b.name}，電話是 ${phoneSpeak(b.phone)}。`; };
+  const req = () => `${introduction(b)} ${b.dateSpeak} ${tSpeak(b.time)}，${b.size}位，請問還有位子嗎？`;
   function within(t){ return Math.abs(toMin(t)-toMin(b.time)) <= b.flex && REST.slots[b.meal].includes(t); }
 
   /** 回傳 {text, intent} 或 null（不回話）；S.done 表示講完要掛 */
@@ -602,7 +869,7 @@ function makeAgent(b){
         return {text:`了解，${sal}只方便${tSpeak(b.time)}，那這次先不麻煩了，謝謝您，再見！`, intent:'bye'}; }
       if(S.askOther>2){
         S.done=true; S.outcome='full';
-        return {text:`了解，那這次先不麻煩了，我再跟${sal}討論，謝謝您，再見！`, intent:'bye'};
+        return {text:`了解，那這次先不麻煩了，${self ? '我再考慮一下' : `我再跟${sal}討論`}，謝謝您，再見！`, intent:'bye'};
       }
       if(alt){ return {text:`${tSpeak(alt)}可能不太方便，${sal}希望在${tSpeak(b.time)}前後${b.flex}分鐘內，請問還有其他時段嗎？`, intent:'reject_alt'}; }
       return {text:`請問同一天${tSpeak(b.time)}前後還有其他時段嗎？`, intent:'reject_alt'};
@@ -646,7 +913,7 @@ function makeAgent(b){
     const amount = tot ? tot.v : per ? per.v*b.size : money[0].v;
     S.deposit = { amount, per: per?per.v:null, deadline: new Date(Date.now()+24*3600e3) };
   }
-  function depositReply(){ return {text:`好的，了解，訂金 ${S.deposit.amount} 元，我會提醒${sal}在期限內付款。`, intent:'deposit_ok'}; }
+  function depositReply(){ return {text:`好的，了解，訂金 ${S.deposit.amount} 元，我會${self ? '' : `提醒${sal}`}在期限內付款。`, intent:'deposit_ok'}; }
   function confirmReply(prefix){
     S.confirmed=true; S.done=true; S.outcome='ok';
     return {text:`${prefix}太好了，謝謝您！那就麻煩您了，再見！`, intent:'bye'};
@@ -671,22 +938,22 @@ function makeAutoClerk(seed, quick = false){
   }
   function depositOrConfirm(b){
     if(needDeposit(b) && !C.depositDone){ C.depositDone=true; const per=200, amt=per*b.size;
-      return [{text:`另外跟您說明，${depReason(b)}需要先付訂金，每位${per}元，總共${amt}元。稍後會傳簡訊付款連結，請在24小時內完成付款，逾時訂位會自動取消喔。`, meta:{intent:'deposit', amount:amt, per}}]; }
+      return [{text:`另外跟您說明，${depReason(b)}需要先付訂金，每位${per}元，總共${amt}元。稍後會傳簡訊付款連結，請在24小時內完成付款，逾時訂位會自動取消。`, meta:{intent:'deposit', amount:amt, per}}]; }
     return confirm(b);
   }
   function confirm(b){ C.stage='done';
-    return [{text:`好的，跟您確認：${b.dateSpeak} ${tSpeak(C.time)}，${b.size}位，${salutation(b.name,b.gender)}，電話尾數${b.phone.slice(-3).split('').join(' ')}。已經幫您保留了，當天請準時到喔。`, meta:{intent:'confirmed'}}]; }
+    return [{text:`好的，跟您確認：${b.dateSpeak} ${tSpeak(C.time)}，${b.size}位，${b.name}，電話尾數${b.phone.slice(-3).split('').join(' ')}。已經幫您保留了，當天請準時到。`, meta:{intent:'confirmed'}}]; }
   return {
     greet: () => [{text:'禾光洋食您好，請問需要什麼服務？', meta:{intent:'greet'}}],
     onAgent(msg){
       const b = msg.booking || C.b; C.b = b; const it = msg.intent;
       if(it==='request'){ C.time = b.time;
         if(!quick && isFull(b, b.time)){ const alt = nearby(b, b.time, 0);
-          return [{text:'好的，請稍等，我幫您查一下喔。', meta:{intent:'wait'}, delay:600},
+          return [{text:'好的，請稍等，我幫您查一下。', meta:{intent:'wait'}, delay:600},
                   alt ? {text:`不好意思，${tSpeak(b.time)}已經客滿了，${tSpeak(alt)}可以嗎？`, meta:{intent:'full', time:alt}, delay:1100}
                       : {text:`不好意思，那天${b.meal==='lunch'?'中午':'晚上'}都客滿了。`, meta:{intent:'full'}, delay:1100}]; }
-        return [{text:'好的，請稍等，我幫您查一下喔。', meta:{intent:'wait'}, delay:600},
-                {text:`${tSpeak(b.time)}還有位子喔，請問訂位大名跟聯絡電話？`, meta:{intent:'available'}, delay:1100}]; }
+        return [{text:'好的，請稍等，我幫您查一下。', meta:{intent:'wait'}, delay:600},
+                {text:`${tSpeak(b.time)}還有位子。請問訂位大名跟聯絡電話？`, meta:{intent:'available'}, delay:1100}]; }
       if(it==='reject_alt'){ C.altTried++; const alt = nearby(b, b.time, C.altTried);
         return [alt && C.altTried<2 ? {text:`那${tSpeak(alt)}呢？`, meta:{intent:'full', time:alt}} : {text:'不好意思，那天其他時段也都滿了。', meta:{intent:'full'}}]; }
       if(it==='accept_alt'){ C.time = msg.time || C.time; if(/電話/.test(msg.text)){ C.contact=true; return afterContact(b); }
@@ -710,7 +977,19 @@ let call = null;   // 目前通話
 function addMsg(who, text, cls=''){
   const el = document.createElement('div'); el.className = `msg ${who} ${cls}`;
   if(who==='sys') el.innerHTML = `<div class="b">${esc(text)}</div>`;
-  else el.innerHTML = `<div class="b"><div class="who">${who==='agent'?'貪吃狗':'店員'}</div>${esc(text)}</div>`;
+  else el.innerHTML = `<div class="b"><div class="who">${who==='agent'?'貪吃狗 AI':'老闆'}</div>${esc(text)}</div>`;
+  if (who !== 'sys') {
+    const replay = document.createElement('button');
+    replay.type = 'button';
+    replay.className = 'replay';
+    replay.textContent = '播放';
+    replay.setAttribute('aria-label', '重聽' + (who === 'agent' ? '貪吃狗 AI' : '老闆') + '：' + text);
+    replay.onclick = async () => {
+      enableAudio();
+      await speak(text, who, true);
+    };
+    el.appendChild(replay);
+  }
   $('#transcript').appendChild(el); $('#transcript').scrollTop = 1e9; return el;
 }
 function talking(who, on){
@@ -718,11 +997,29 @@ function talking(who, on){
   $('#dogCall').classList.toggle('talking', who==='agent'&&on); $('#wave').style.visibility = on? 'visible':'hidden';
 }
 const sleep = ms => new Promise(r=>setTimeout(r, FAST? Math.min(ms,60) : ms));
+const clerkReplyGap = {greet:250, confirmed:540, deposit:480, ack:260, bye:240};
+const agentReplyGap = {wait:260, contact:440, deposit_ok:630, ask_deposit:550, confirm_q:520, bye:400};
+const conversationPause = ms => new Promise(r => setTimeout(r, Q.has('fast') ? Math.min(ms,60) : ms));
 
 async function startCall(quick = false){
   if ($('#call').classList.contains('show')) return;
-  clearInterval(cdTimer);
   const b = booking();
+  if (contactError(b)) {
+    update();
+    const field = $(b.name ? '#contactPhone' : '#contactName');
+    field.focus();
+    field.scrollIntoView({block:'center'});
+    return;
+  }
+  $('#agentRole').textContent = b.identity === 'self' ? '代表你本人' : '你的秘書';
+  if (speakerOn) enableAudio();
+  stopVoice();
+  clearInterval(cdTimer);
+  $('#replayLog').hidden = true;
+  $('#replayLog').open = false;
+  $('#replayTranscript').replaceChildren();
+  $('#callAudioNotice').textContent = '';
+  $('#replayAudioNotice').textContent = '';
   $('#result').classList.remove('show'); $('#result').innerHTML='';
   $('#transcript').innerHTML=''; $('#call').classList.add('show'); document.body.style.overflow='hidden';
   $('#callStatus').textContent='撥號中…'; talking(null,false);
@@ -750,7 +1047,7 @@ function enqueueClerk(lines){
   lines.forEach(l=>{
     call.queue = call.queue.then(async ()=>{
       if (call !== currentCall || call.ended) return;
-      await sleep(l.delay ?? 300);
+      await conversationPause(l.delay ?? clerkReplyGap[l.meta?.intent] ?? 380);
       if (call !== currentCall || call.ended) return;
       await clerkSays(l.text, l.meta||{});
       if (l.end && call === currentCall) endCall();
@@ -766,7 +1063,7 @@ async function clerkSays(text, meta){
   if(call.ended || call.agent.S.done) return;
   const r = call.agent.hear(text, meta);
   if (r) {
-    await sleep(200);
+    await conversationPause(agentReplyGap[r.intent] ?? (/[?？]\s*$/.test(text) ? 440 : 340));
     if (call === currentCall && !call.ended) await agentSays(r);
   }
 }
@@ -778,25 +1075,41 @@ async function agentSays(r){
   if (call !== currentCall || call.ended) return;
   talking(null, false);
   if (call.ended) return;
-  enqueueClerk(call.clerk.onAgent({...r, booking: call.b}));
-  if (call.agent.S.done) {
-    setTimeout(() => { if (call === currentCall && !call.ended) endCall(); }, FAST ? 600 : 1200);
+  const replies = call.clerk.onAgent({...r, booking: call.b});
+  enqueueClerk(replies);
+  if (call.agent.S.done && !replies.some(line => line.end)) {
+    currentCall.queue = currentCall.queue.then(async () => {
+      await conversationPause(350);
+      if (call === currentCall && !call.ended) endCall();
+    });
   }
 }
 
 function endCall(forced){
   if(!call || call.ended) return;
   call.ended = true; clearInterval(call.timer); clearTimeout(call.ringTimeout);
-  if(synth) synth.cancel();
+  stopVoice();
   talking(null,false); $('#callStatus').textContent='通話結束';
   const S = call.agent.S, b = call.b;
   let outcome = forced || (S.confirmed ? 'ok' : (S.outcome || 'user_hangup'));
   if(outcome==='ok' && !S.confirmed) outcome='user_hangup';
-  setTimeout(()=>{ $('#call').classList.remove('show'); document.body.style.overflow=''; showResult(outcome, S, b); }, FAST?50:1200);
+  setTimeout(()=>{
+    $('#call').classList.remove('show');
+    document.body.style.overflow='';
+    $('#replayTranscript').replaceChildren(...$('#transcript').childNodes);
+    $('#replayLog').hidden = !$('#replayTranscript').querySelector('.replay');
+    showResult(outcome, S, b);
+  }, FAST?50:1200);
 }
 $('#hangBtn').onclick = ()=> endCall(call && call.agent.S.confirmed ? null : 'user_hangup');
-$('#spkBtn').onclick = ()=>{ speakerOn=!speakerOn; $('#spkBtn').setAttribute('aria-pressed', String(speakerOn)); $('#spkBtn').classList.toggle('off', !speakerOn); if(!speakerOn && synth) synth.cancel(); };
-$('#startBtn').onclick = ()=>{ if(synth) synth.cancel(); startCall(); };
+$('#spkBtn').onclick = ()=>{
+  speakerOn = !speakerOn;
+  $('#spkBtn').setAttribute('aria-pressed', String(speakerOn));
+  $('#spkBtn').classList.toggle('off', !speakerOn);
+  if (speakerOn) enableAudio();
+  else stopVoice();
+};
+$('#startBtn').onclick = ()=> startCall();
 
 /* =========================================================
  * 通知：訂金通知、訂位成功通知
@@ -847,7 +1160,7 @@ function cancelBk(no){
 
 function showResult(outcome, S, b){
   const R = $('#result'); R.classList.add('show'); clearInterval(cdTimer);
-  const sal = salutation(b.name,b.gender);
+  const sal = b.name;
   const t = S.finalTime, changed = t!==b.time;
   const no = 'HG' + b.date.replace(/-/g,'').slice(2) + t.replace(':','') + String(b.phone).slice(-3);
   R.dataset.no = outcome==='ok' ? no : '';
@@ -868,10 +1181,12 @@ function showResult(outcome, S, b){
   } else if(outcome==='ok'){
     success(false);
   } else {
-    const why = { full:'店家該時段客滿，且沒有在你可接受範圍內的時段', deposit_refused:'店家要求訂金，依你的指示沒有訂', noanswer:'店家沒有接聽', unclear:'通話品質不佳、貪吃狗聽不清楚店員說的話', user_hangup:'通話在完成訂位前掛斷', hangup:'店家在確認前結束通話' }[outcome] || '未完成';
-    R.innerHTML = `<div class="ncard bad"><h3>😢 訂位未成功</h3><div class="meta">${why}</div>${kv}
+    const why = { full:'店家該時段客滿，且沒有在你可接受範圍內的時段', deposit_refused:'店家要求付訂金，已婉拒，沒有保留座位或扣款。', noanswer:'店家沒有接聽', unclear:'通話品質不佳、貪吃狗聽不清楚店員說的話', user_hangup:'通話在完成訂位前掛斷', hangup:'店家在確認前結束通話' }[outcome] || '未完成';
+    const skipped = outcome === 'deposit_refused';
+    const title = skipped ? '依你的指示，這次先不訂' : '訂位未成功';
+    R.innerHTML = `<div class="ncard ${skipped ? '' : 'bad'}"><h3>${skipped ? '' : '😢 '}${title}</h3><div class="meta">${why}</div>${kv}
       <div class="btns"><button class="btn pri" id="retry">再打一次</button><button class="btn" id="edit">修改條件</button></div></div>`;
-    toast({title:'訂位未成功', body:`禾光洋食 ${b.dateLabel} ${b.time}：${why}`, icon:'😢'});
+    toast({title, body:`禾光洋食 ${b.dateLabel} ${b.time}：${why}`, icon:'😢'});
     $('#retry').onclick = () => startCall(); $('#edit').onclick = ()=> { goTab('book'); scr.scrollTo({top:0,behavior:'smooth'}); };
   }
   setTimeout(()=>R.scrollIntoView({behavior:'smooth', block:'start'}), 100);
@@ -904,8 +1219,7 @@ document.querySelectorAll('#tabbar button').forEach(b=> b.onclick=()=>goTab(b.da
 const _renderMy = renderMy;
 renderMy = function(){ _renderMy(); const n = myBk.filter(x=>x.status!=='cancelled').length; const bd=$('#tabBadge'); bd.textContent=n; bd.classList.toggle('show', n>0); };
 renderMy();
-$('#spkBtn').classList.add('off');
-$('#spkBtn').setAttribute('aria-pressed', 'false');
+$('#spkBtn').setAttribute('aria-pressed', 'true');
 function quickPreview(){
   if ($('#call').classList.contains('show')) return;
   goTab('book');
@@ -917,7 +1231,6 @@ function quickPreview(){
   st.meal = 'dinner';
   st.time = '18:00';
   st.size = 2;
-  $('#depositOk').value = 'yes';
   document.querySelectorAll('#mealSeg button').forEach(button => {
     button.classList.toggle('on', button.dataset.meal === st.meal);
   });

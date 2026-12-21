@@ -45,6 +45,8 @@ from myHuggin import HugginManager
 from myGeo import GeoManager
 from parking_cache import fetch_nearby_parking_lots
 from web_links import web_url
+from place_share import (share_action, load_card, flex_button as _place_flex_button,
+                         booking_preview_button as _booking_preview_button)
 from tanchigou_draw import parse_tanchigou_draw_command, handle_group_draw_command
 from env_loader import load_env, required_secret
 from message_audit import AuditedLineBotApi, build_audit_context, record_inbound_event, sanitize_payload
@@ -2926,7 +2928,7 @@ def _build_label_pill_box(labels):
     }
 
 
-def _build_google_map_flex(link, shop_name, phone="", website="", food_journal_url="", labels=None, notebook_name="", report_data=""):
+def _build_google_map_flex(link, shop_name, phone="", website="", food_journal_url="", labels=None, notebook_name="", report_data="", place_data=None):
     contents = []
     map_uri = normalize_web_uri(link)
     journal_uri = normalize_web_uri(food_journal_url)
@@ -2978,6 +2980,15 @@ def _build_google_map_flex(link, shop_name, phone="", website="", food_journal_u
                 "action": {"type": "uri", "label": _website_button_label(website_uri), "uri": website_uri},
             }
         )
+
+    if map_uri:
+        contents.append(_booking_preview_button())
+        row = dict(place_data or {}, 店家名稱=shop_name, gmap_link=map_uri)
+        if phone or website:
+            row["預約方式"] = f"電話: {phone}；官網: {website}"
+        share = share_action(shop_name, row, map_uri, _public_place_card(row))
+        if share:
+            contents.append(_place_flex_button(share, "#31845A"))
 
     if report_data and contents:
         contents.append(_build_report_button(report_data))
@@ -3105,6 +3116,7 @@ def build_place_reply(
         website=website,
         food_journal_url=food_journal_url,
         labels=card_labels,
+        place_data=data,
         notebook_name=notebook_name,
         report_data=f"tg_report|pid={import_result.place_id}" if import_result is not None else "",
     )
@@ -4229,21 +4241,6 @@ def _place_save_lock(sid):
         conn.close()
 
 
-def _place_flex_button(action, color):
-    return {"type": "button", "style": "primary", "color": color, "height": "sm", "action": action}
-
-
-def _booking_preview_button():
-    return _place_flex_button(
-        {
-            "type": "uri",
-            "label": "Hoja AI訂位助理 (搶先體驗)",
-            "uri": web_url("/u/booking-preview"),
-        },
-        FLEX_COLOR_PRIMARY,
-    )
-
-
 FOOD_PLACE_BADGES = {PLACE_BADGES["bar"], PLACE_BADGES["cafe"], PLACE_BADGES[PlaceType.RESTAURANT]}
 
 
@@ -4305,7 +4302,24 @@ def _build_parking_map_url(row, log_context=None):
     return web_url(f"/u/parking?{urlencode({key: value for key, value in query.items() if value != ''})}")
 
 
-def _build_place_bubble(row, index, sid, saved=False, notebook_name="", log_context=None):
+def _public_place_card(row):
+    # Build from public fields only, before adding any sender actions or session data.
+    public = {key: row.get(key) for key in (
+        "店家名稱", "店家地址", "預約方式", "Google星等", "google_rating_count", "rating_count",
+        "google_gemini_summary", "Google評價", "primary_type", "types", "google_place_id",
+        "地圖經度", "地圖緯度", "推薦餐點",
+    )}
+    post = normalize_web_uri(row.get("貼文連結"))
+    host = urlparse(post).hostname or ""
+    if any(host == domain or host.endswith("." + domain) for domain in (
+        "instagram.com", "facebook.com", "fb.watch", "threads.net", "threads.com", "tiktok.com",
+        "youtube.com", "youtu.be", "xiaohongshu.com", "xhslink.com",
+    )):
+        public.update(貼文連結=post, 評語=row.get("評語"))
+    return _place_card_layout(public)
+
+
+def _place_card_layout(row, log_context=None):
     emoji, type_label, color = _place_badge(row)
     name = str(row.get("店家名稱") or "不知道").strip()
     address = str(row.get("店家地址") or "不知道").strip()
@@ -4329,34 +4343,26 @@ def _build_place_bubble(row, index, sid, saved=False, notebook_name="", log_cont
     if gemini_summary:
         body.extend(_place_section("💬 Google 評論總結", gemini_summary))
 
-    save_action = {
-        "type": "postback",
-        "label": "✅ 已收藏" if saved else _fit_notebook_label("🦴 收藏到", notebook_name),
-        "data": f"tg_place|sid={sid}|act=save|idx={index}",
-        "displayText": f"加入收藏：{name}"[:300],
-    }
-    buttons = [_place_flex_button(save_action, FLEX_COLOR_SUBTEXT if saved else FLEX_COLOR_PRIMARY)]
+    buttons = []
     post_uri = normalize_web_uri(row.get("貼文連結"))
     if post_uri:
-        buttons.append(_place_flex_button({"type": "uri", "label": "📱 原始貼文", "uri": post_uri}, FLEX_COLOR_ACCENT))
+        buttons.append(_place_flex_button({"type": "uri", "label": "📱 原始貼文", "uri": post_uri}, "#FFF1D7", "#805A30"))
     directions_uri = _build_directions_uri(row)
     if directions_uri:
-        buttons.append(_place_flex_button({"type": "uri", "label": "➤ 開始導航", "uri": directions_uri}, FLEX_COLOR_JOURNAL_BUTTON))
+        buttons.append(_place_flex_button({"type": "uri", "label": "➤ 開始導航", "uri": directions_uri}, "#E6F1F8", "#366C87"))
     parking_uri = _build_parking_map_url(row, log_context)
     if parking_uri:
-        buttons.append(_place_flex_button({"type": "uri", "label": "🅿️ 停車地圖", "uri": parking_uri}, FLEX_COLOR_PARKING_BUTTON))
+        buttons.append(_place_flex_button({"type": "uri", "label": "🅿️ 停車地圖", "uri": parking_uri}, "#E9F2F5", "#427B91"))
     phone_uri = normalize_phone_uri(phone)
     if phone_uri:
-        buttons.append(_place_flex_button({"type": "uri", "label": "☎️ 電話預約", "uri": phone_uri}, FLEX_COLOR_PHONE_BUTTON))
+        buttons.append(_place_flex_button({"type": "uri", "label": "☎️ 電話預約", "uri": phone_uri}, "#F1EDFA", "#8B557F"))
     website_uri = normalize_web_uri(website)
     if website_uri:
         # FB pages and booking platforms keep their detected name; a plain official site books online.
         website_label = _website_button_label(website_uri)
         website_label = "🌐 網站預約" if website_label == "打開官網" else website_label
-        buttons.append(_place_flex_button({"type": "uri", "label": website_label, "uri": website_uri}, FLEX_COLOR_WEBSITE_BUTTON))
-    if (emoji, type_label, color) in FOOD_PLACE_BADGES:
-        buttons.append(_booking_preview_button())
-    buttons.append(_build_report_button(f"tg_report|sid={sid}|idx={index}"))
+        buttons.append(_place_flex_button({"type": "uri", "label": website_label, "uri": website_uri}, "#EEEAF7", "#7662A1"))
+    buttons.append(_booking_preview_button())
 
     return {
         "type": "bubble",
@@ -4371,6 +4377,30 @@ def _build_place_bubble(row, index, sid, saved=False, notebook_name="", log_cont
         "footer": {"type": "box", "layout": "vertical", "spacing": "sm", "contents": buttons},
         "styles": {"body": {"backgroundColor": FLEX_COLOR_BG}, "footer": {"backgroundColor": FLEX_COLOR_BG}},
     }
+
+
+def _build_place_bubble(row, index, sid, saved=False, notebook_name="", log_context=None):
+    bubble = _place_card_layout(row, log_context)
+    name = str(row.get("店家名稱") or "不知道").strip()
+    save_action = {
+        "type": "postback",
+        "label": "✅ 已收藏" if saved else _fit_notebook_label("🦴 收藏到", notebook_name),
+        "data": f"tg_place|sid={sid}|act=save|idx={index}",
+        "displayText": f"加入收藏：{name}"[:300],
+    }
+    buttons = [_place_flex_button(save_action, "#FFF1D7", "#805A30") if saved
+               else _place_flex_button(save_action, "#E28B2E")]
+    buttons.extend(bubble["footer"]["contents"])
+    share = share_action(name, row, row.get("gmap_link"), _public_place_card(row))
+    if share:
+        buttons.append(_place_flex_button(share, "#E3F5E9", "#23754B"))
+    buttons.append(_place_flex_button(
+        {"type": "postback", "label": "🚩 回報錯誤",
+         "data": f"tg_report|sid={sid}|idx={index}", "displayText": "回報錯誤"},
+        "#FFF1EE", "#A65655"))
+
+    bubble["footer"]["contents"] = buttons
+    return bubble
 
 
 def _build_place_carousel_flex(state):
@@ -4577,7 +4607,7 @@ def _place_carousel_journal_url(saved_rows, log_context):
 
 def handle_place_report_postback(kv, callback_context):
     """First tap asks why; the reason tap files the report for review."""
-    target = {key: str(kv[key]).strip() for key in ("sid", "idx", "pid") if str(kv.get(key) or "").strip()}
+    target = {key: str(kv[key]).strip() for key in ("sid", "idx", "pid", "shared") if str(kv.get(key) or "").strip()}
     if not target:
         return [TextSendMessage("找不到要回報的地點，請從地點卡片重新點一次。")]
     reasons = dict(PLACE_REPORT_REASONS)
@@ -4624,6 +4654,12 @@ def handle_place_report_postback(kv, callback_context):
             source_url = str(state.get("msg") or "")
             platform = str(state.get("platform") or platform)
             author = str(state.get("author") or "")
+    if "shared" in target:
+        shared = load_card(target["shared"])
+        if not shared:
+            return [TextSendMessage("找不到要回報的分享地點。")]
+        place = {"name": shared["name"], "address": shared["address"], "gmap_link": shared["map"]}
+        source_url = shared["map"]
     if "pid" in target:
         place["place_id"] = target["pid"]
 
@@ -6933,6 +6969,12 @@ def _handle_line_event(inbound_event):
             msg = message.get('text', '')
             print(msg)
             print(userId)
+
+            report = re.fullmatch(r"回報地點 ([a-f0-9]{32})", msg.strip())
+            if report and source_type == "user":
+                messages = handle_place_report_postback({"shared": report[1]}, {"user_id": userId})
+                line_bot_api.reply_message(tk, messages[0])
+                return "OK"
 
             hoja_command = _parse_hoja_command(msg) if _looks_like_hoja_command_candidate(msg) else None
             if not hoja_command:

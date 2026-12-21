@@ -1,0 +1,32 @@
+[Unit]
+Description=FoodCall Taiwan MCP (Mock)
+After=network.target
+
+[Service]
+WorkingDirectory=/var/lib/foodcall-mcp
+EnvironmentFile=/code/hoja_dog_integrated/mcp/foodcall-mcp/.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+UnsetEnvironment=TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM TEST_ALLOWLIST ORDER_ALLOWLIST OAUTH_ISSUER OAUTH_JWKS_URL OAUTH_SUBJECT
+ExecStart=/usr/bin/env PROVIDER=mock ENABLE_REAL_ORDERS=false DB_PATH=/var/lib/foodcall-mcp/foodcall.sqlite3 /code/hoja_dog_integrated/mcp/foodcall-mcp/.venv/bin/python -m uvicorn foodcall:app --app-dir /code/hoja_dog_integrated/mcp/foodcall-mcp --host 127.0.0.1 --port 8790 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=3
+DynamicUser=yes
+StateDirectory=foodcall-mcp
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=256M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

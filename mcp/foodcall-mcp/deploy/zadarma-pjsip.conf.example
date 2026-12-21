@@ -1,0 +1,43 @@
+; Isolated outbound-only Zadarma trunk template.
+; Substitute @SIP_LOGIN@ and @SIP_PASSWORD@ from the root-only credentials file.
+; Keep the inbound context empty. Install only into the dedicated FoodCall PBX.
+[foodcall-zadarma-tls]
+type=transport
+protocol=tls
+bind=0.0.0.0:15061
+ca_list_file=/etc/ssl/certs/ca-certificates.crt
+verify_server=yes
+method=tlsv1_2
+
+[foodcall-zadarma-auth]
+type=auth
+auth_type=userpass
+username=@SIP_LOGIN@
+password=@SIP_PASSWORD@
+
+[foodcall-zadarma-registration]
+type=registration
+transport=foodcall-zadarma-tls
+outbound_auth=foodcall-zadarma-auth
+server_uri=sip:sip.zadarma.com:5061
+client_uri=sip:@SIP_LOGIN@@sip.zadarma.com
+retry_interval=60
+auth_rejection_permanent=yes
+
+[foodcall-zadarma]
+type=aor
+contact=sip:sip.zadarma.com:5061
+
+[foodcall-zadarma]
+type=endpoint
+transport=foodcall-zadarma-tls
+aors=foodcall-zadarma
+outbound_auth=foodcall-zadarma-auth
+from_domain=sip.zadarma.com
+from_user=@SIP_LOGIN@
+context=foodcall-zadarma-reject-inbound
+disallow=all
+allow=alaw,ulaw
+direct_media=no
+media_encryption=sdes
+dtmf_mode=rfc4733

@@ -1,0 +1,45 @@
+limit_conn_zone $binary_remote_addr zone=foodcall_conn:1m;
+limit_req_zone $binary_remote_addr zone=foodcall_req:1m rate=120r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name foodcall.panoviz.xyz;
+    access_log off;
+    include /etc/nginx/snippets/foodcall-acme.location;
+    location / {
+        return 308 https://foodcall.panoviz.xyz$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name foodcall.panoviz.xyz;
+
+    ssl_certificate /etc/letsencrypt/live/foodcall.panoviz.xyz/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/foodcall.panoviz.xyz/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+
+    access_log off;
+    client_max_body_size 64k;
+    limit_conn foodcall_conn 12;
+    limit_conn_status 429;
+    limit_req zone=foodcall_req burst=30 nodelay;
+    limit_req_status 429;
+
+    location ~ ^/(?:mcp|health|[.]well-known/oauth-protected-resource(?:/mcp)?|[.]well-known/oauth-authorization-server|oauth/(?:authorize|consent|token|jwks)|voice/[^/]+/[^/]+|status/[^/]+)$ {
+        proxy_pass http://127.0.0.1:8790;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+
+    location / {
+        return 404;
+    }
+}
