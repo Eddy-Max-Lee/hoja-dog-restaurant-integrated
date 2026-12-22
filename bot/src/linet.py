@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 sys.path.append(os.path.dirname(__file__))
 
 from quota_policy import is_new_user_unlimited, is_platinum_member
+from reply_delivery import ReplyDelivery, claim_event, enabled_for as url_reply_enabled
 from google_maps_domains import GOOGLE_DOMAINS
 
 from notebook_access import (resolve_notebook as authorized_notebook, list_notebooks as authorized_notebooks,
@@ -6246,6 +6247,7 @@ def _run_url_message_job(
     group_id="",
     group_name="",
     actor_line_user_id="",
+    delivery=None,
 ):
     reply = None
     try:
@@ -6313,7 +6315,10 @@ def _run_url_message_job(
         else:
             message = TextSendMessage(_url_job_text_or_fallback(reply))
 
-        _push_primary_and_optional_messages(line_bot_api, push_target, message)
+        if delivery is not None:
+            delivery.send(message)
+        else:
+            _push_primary_and_optional_messages(line_bot_api, push_target, message)
 
         if isinstance(reply, dict) and reply.get("super_bad_pending"):
             threading.Thread(
@@ -6331,7 +6336,10 @@ def _run_url_message_job(
         traceback.print_exc()
         print(f"async url job failed: {err}")
         try:
-            line_bot_api.push_message(push_target, TextSendMessage(_url_job_failure_message(err)))
+            if delivery is not None:
+                delivery.send(TextSendMessage(_url_job_failure_message(err)))
+            else:
+                line_bot_api.push_message(push_target, TextSendMessage(_url_job_failure_message(err)))
         except Exception:
             traceback.print_exc()
 
@@ -6433,6 +6441,20 @@ def _dispatch_url_batch_async(line_bot_api, push_target, urls, user_id, **contex
     ).start()
 
 
+def _show_url_loading(user_id):
+    try:
+        response = requests.post(
+            'https://api.line.me/v2/bot/chat/loading/start',
+            headers={'Authorization': f'Bearer {LINE_CHANNEL_ACCESS_TOKEN}'},
+            json={'chatId': user_id, 'loadingSeconds': 60},
+            timeout=2,
+        )
+        if response.status_code != 202 and response.status_code != 200:
+            print(f'url_loading rejected: {response.status_code}')
+    except Exception:
+        print('url_loading unavailable')
+
+
 def _dispatch_url_message_async(
     line_bot_api,
     push_target,
@@ -6443,6 +6465,7 @@ def _dispatch_url_message_async(
     group_id="",
     group_name="",
     actor_line_user_id="",
+    delivery=None,
 ):
     threading.Thread(
         target=_run_url_message_job,
@@ -6453,6 +6476,7 @@ def _dispatch_url_message_async(
             "group_id": group_id,
             "group_name": group_name,
             "actor_line_user_id": actor_line_user_id,
+            "delivery": delivery,
         },
         daemon=True,
     ).start()
@@ -6578,6 +6602,7 @@ def linebot():
 
 
 def _handle_line_event(inbound_event):
+    received_at = time.monotonic()
     body = json.dumps({'events': [inbound_event]})
     line_bot_api = None
     underlying_line_bot_api = None
@@ -7069,6 +7094,23 @@ def _handle_line_event(inbound_event):
                 if not push_target:
                     line_bot_api.reply_message(tk, TextSendMessage("目前無法確認回覆對象，請稍後再試一次。"))
                     return 'OK'
+                delivery_kwargs = {}
+                event_id = str(event.get('webhookEventId') or message.get('id') or '')
+                if len(urls) == 1 and event_id and url_reply_enabled(source_type, userId):
+                    try:
+                        claimed = claim_event(_get_db_connection, event_id)
+                    except Exception:
+                        # Use the existing webhook error reply; do not start an
+                        # unclaimed job when deduplication storage is unavailable.
+                        raise
+                    if not claimed:
+                        return 'OK'
+                    delivery = ReplyDelivery(line_bot_api, push_target, tk, received_at,
+                                             event_id, _get_db_connection)
+                    delivery.record('processing')
+                    delivery_kwargs['delivery'] = delivery
+                    if os.getenv('HOJA_URL_LOADING_ENABLED', '0') == '1':
+                        threading.Thread(target=_show_url_loading, args=(push_target,), daemon=True).start()
                 dispatch = _dispatch_url_batch_async if len(urls) > 1 else _dispatch_url_message_async
                 dispatch(
                     line_bot_api,
@@ -7080,6 +7122,7 @@ def _handle_line_event(inbound_event):
                     group_id=group_id,
                     group_name=group_name,
                     actor_line_user_id=actor_line_user_id,
+                    **delivery_kwargs,
                 )
                 return 'OK'
             reply = categorize_url(

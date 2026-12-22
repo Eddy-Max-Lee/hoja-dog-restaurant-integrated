@@ -294,7 +294,10 @@ def test_line_callback_ignores_group_images(monkeypatch):
     assert dispatched == []
 
 
-def test_background_url_job_pushes_copyable_text_then_flex(monkeypatch):
+@pytest.mark.parametrize('prefer_reply', [False, True])
+def test_background_url_job_pushes_only_flex(monkeypatch, prefer_reply):
+    from unittest.mock import Mock
+    delivery = Mock() if prefer_reply else None
     bot = _FakeLineBot()
     monkeypatch.setattr(linet, "categorize_url", lambda *args, **kwargs: _restaurant_reply())
     monkeypatch.setattr(linet, "_get_current_notebook_id", lambda **kwargs: "personal:line-user")
@@ -310,12 +313,17 @@ def test_background_url_job_pushes_copyable_text_then_flex(monkeypatch):
         "line-user",
         quota_line_user_id="line-user",
         source_type="user",
+        delivery=delivery,
     )
 
-    assert len(bot.pushes) == 2
+    if prefer_reply:
+        assert bot.pushes == []
+        delivery.send.assert_called_once()
+        assert isinstance(delivery.send.call_args.args[0], FlexSendMessage)
+        return
+    assert len(bot.pushes) == 1
     assert bot.pushes[0][0] == "line-user"
-    assert isinstance(bot.pushes[0][1], TextSendMessage)
-    assert isinstance(bot.pushes[1][1], FlexSendMessage)
+    assert isinstance(bot.pushes[0][1], FlexSendMessage)
 
 
 def test_background_url_job_renders_a_generic_place_data_payload(monkeypatch):
@@ -338,30 +346,17 @@ def test_background_url_job_renders_a_generic_place_data_payload(monkeypatch):
         bot, "line-user", "https://www.instagram.com/reel/example/", "line-user"
     )
 
-    assert "慧茗美食坊" in bot.pushes[0][1].text
-    assert isinstance(bot.pushes[1][1], FlexSendMessage)
+    assert "慧茗美食坊" in json.dumps(bot.pushes[0][1].as_json_dict(), ensure_ascii=False)
+    assert isinstance(bot.pushes[0][1], FlexSendMessage)
 
 
-def test_optional_flex_failure_does_not_send_whole_job_failure(monkeypatch):
+def test_optional_message_failure_does_not_resend_primary():
     bot = _RejectSecondPushBot()
-    monkeypatch.setattr(linet, "categorize_url", lambda *args, **kwargs: _restaurant_reply())
-    monkeypatch.setattr(linet, "_get_current_notebook_id", lambda **kwargs: "personal:line-user")
-    monkeypatch.setattr(linet, "_build_restaurant_detail_url", lambda *args, **kwargs: "https://twtools.xyz/u/detail")
-    monkeypatch.setattr(linet, "_is_daily_quota_limited_user", lambda *_: False)
-    monkeypatch.setattr(linet, "_build_super_bad_reply", lambda *_: None)
-    monkeypatch.setattr(linet, "_prefetch_parking_cache_for_reply", lambda *args, **kwargs: None)
-
-    linet._run_url_message_job(
-        bot,
-        "line-user",
-        "https://www.instagram.com/reel/example/",
-        "line-user",
-        source_type="user",
-    )
-
+    primary = FlexSendMessage(alt_text="card", contents={"type": "bubble", "body": {"type": "box", "layout": "vertical", "contents": [{"type": "text", "text": "store"}]}})
+    linet._push_primary_and_optional_messages(bot, "line-user", [primary, TextSendMessage("warning")])
     assert len(bot.pushes) == 2
-    assert isinstance(bot.pushes[0][1], TextSendMessage)
-    assert isinstance(bot.pushes[1][1], FlexSendMessage)
+    assert bot.pushes[0][1] is primary
+    assert isinstance(bot.pushes[1][1], TextSendMessage)
 
 
 def test_background_url_job_pushes_failure_instead_of_silently_dying(monkeypatch):
