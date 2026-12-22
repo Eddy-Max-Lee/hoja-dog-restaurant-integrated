@@ -4,3 +4,4 @@ httpx>=0.28,<1
 PyJWT[crypto]>=2.10,<3
 python-multipart>=0.0.20,<1
 flask>=3,<4  # web_session.py: verify the web app session cookie
+psycopg2-binary>=2.9,<3  # place_repository.py: production diary reads

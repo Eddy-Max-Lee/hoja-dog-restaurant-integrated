@@ -94,7 +94,8 @@ class ConsentLoginRedirectTests(unittest.IsolatedAsyncioTestCase):
                 cookies={"foodiedog_session": cookie}) as c:
             r = await c.get("/oauth/consent", params={"request": "req123"})
         self.assertEqual(r.status_code, 200)
-        self.assertIn("hoja:user:Uabc123", r.text)
+        self.assertNotIn("Uabc123", r.text)  # raw subject is never rendered
+        self.assertIn("你的貪吃狗帳號", r.text)
 
 
 if __name__ == "__main__":

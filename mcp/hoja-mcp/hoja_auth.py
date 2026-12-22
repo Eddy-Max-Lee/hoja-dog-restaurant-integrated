@@ -19,6 +19,7 @@ authenticator are injected by the deployment entrypoint.
 from __future__ import annotations
 
 import hashlib
+import html as _html
 import hmac
 import json
 import re
@@ -46,8 +47,50 @@ CONSENT_COOKIE = "hoja_oauth_consent"
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 }
+
+SCOPE_LABELS = {
+    "diary:read": "讀取你的食記",
+    "diary:write": "新增與修改食記",
+    "group:share": "分享到 LINE 群組",
+}
+
+# Visual style mirrors web/templates/account.html (warm panel, green primary).
+_PAGE_CSS = """
+:root{--bg:#efe7da;--panel:#fff7ec;--line:#c8b79f;--text:#3d3124;--sub:#6a5a45;
+--green:#557a54;--green2:#8bb089;--btn:#f7f1e7;--btn-text:#5f4d38}
+@media (prefers-color-scheme:dark){:root{--bg:#211a13;--panel:#2e251b;--line:#57452f;
+--text:#f0e6d6;--sub:#c4b096;--btn:#3a2f22;--btn-text:#e8dcc6}}
+*{box-sizing:border-box}
+body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);
+color:var(--text);margin:0;padding:20px 14px;line-height:1.55}
+.card{max-width:480px;margin:24px auto;background:var(--panel);border:1px solid var(--line);
+border-radius:16px;padding:24px 20px}
+h1{margin:0 0 6px;font-size:22px}
+.account{color:var(--sub);font-size:14px;margin:0 0 16px}
+ul.scopes{list-style:none;margin:0 0 16px;padding:0}
+ul.scopes li{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.note{color:var(--sub);font-size:13px;margin:0 0 20px}
+.buttons{display:flex;flex-direction:column;gap:10px}
+button{min-height:52px;padding:12px 16px;border-radius:12px;font-size:16px;cursor:pointer;
+border:1px solid #8b6a4d;background:var(--btn);color:var(--btn-text)}
+button.primary{background:linear-gradient(135deg,var(--green2),var(--green));
+border-color:#4f6b4f;color:#f4f8f0;font-weight:700}
+"""
+
+
+def _page(title: str, body: str) -> str:
+    return (
+        '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{_html.escape(title)}</title><style>{_PAGE_CSS}</style></head>"
+        f'<body><main class="card">{body}</main></body></html>'
+    )
+
+
+def _message_page(message: str) -> str:
+    return _page("貪吃狗授權", f"<h1>貪吃狗授權</h1><p>{_html.escape(message)}</p>")
 
 
 def _hash(value: str) -> str:
@@ -381,29 +424,37 @@ class HojaAuthorization:
             ident = request.query_params.get("request", "")
             pending = self.store.get_pending(ident)
             if not pending:
-                return HTMLResponse("授權請求已失效，請回應用程式重新連線。", 400, PRIVATE_HEADERS)
+                return HTMLResponse(_message_page("授權請求已失效，請回應用程式重新連線。"), 400, PRIVATE_HEADERS)
             subject = await self.authenticator(request)
             if not subject:
                 login = self._login_redirect(ident)
                 if login:
                     return login
-                return HTMLResponse("請先登入貪吃狗後再重新連線。", 401, PRIVATE_HEADERS)
-            scopes = "、".join(pending["scopes"])
-            html = (
-                '<!doctype html><html lang="zh-Hant"><meta charset="utf-8">'
-                '<meta name="viewport" content="width=device-width, initial-scale=1">'
-                f'<title>貪吃狗授權</title><main><h1>允許連接貪吃狗食記</h1>'
-                f'<p>帳號 {subject} 將授權權限：{scopes}</p>'
+                return HTMLResponse(_message_page("請先登入貪吃狗後再重新連線。"), 401, PRIVATE_HEADERS)
+            # Never render the raw subject / LINE user id on this page.
+            scope_items = "".join(
+                f"<li>{_html.escape(SCOPE_LABELS.get(scope, scope))}</li>"
+                for scope in pending["scopes"]
+            )
+            html = _page(
+                "貪吃狗授權",
+                "<h1>🐶 允許連接貪吃狗食記</h1>"
+                '<p class="account">你的貪吃狗帳號</p>'
+                "<p>Muse 將取得以下權限：</p>"
+                f'<ul class="scopes">{scope_items}</ul>'
+                '<p class="note">授權後，Muse 可依上述權限存取你的食記。'
+                "你之後可隨時在 Muse 的連接器設定中中斷連接。</p>"
                 '<form method="post" action="/oauth/consent">'
-                f'<input type="hidden" name="request" value="{ident}">'
-                '<button type="submit" name="decision" value="allow">授權</button>'
+                f'<input type="hidden" name="request" value="{_html.escape(ident, quote=True)}">'
+                '<div class="buttons">'
+                '<button class="primary" type="submit" name="decision" value="allow">授權連接</button>'
                 '<button type="submit" name="decision" value="deny">拒絕</button>'
-                '</form></main></html>'
+                "</div></form>",
             )
             headers = dict(PRIVATE_HEADERS)
             headers["Referrer-Policy"] = "same-origin"
             headers["Content-Security-Policy"] = (
-                f"default-src 'none'; form-action 'self' {pending['redirect_uri']}; "
+                f"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' {pending['redirect_uri']}; "
                 "frame-ancestors 'none'; base-uri 'none'"
             )
             response = HTMLResponse(html, headers=headers)
@@ -412,19 +463,19 @@ class HojaAuthorization:
             return response
 
         if request.headers.get("origin") != self.cfg.issuer:
-            return HTMLResponse("無法驗證授權表單來源。", 403, PRIVATE_HEADERS)
+            return HTMLResponse(_message_page("無法驗證授權表單來源。"), 403, PRIVATE_HEADERS)
         ident = request.cookies.get(CONSENT_COOKIE, "")
         form = await request.form()
         if form.get("request") != ident:
-            return HTMLResponse("授權表單已更新，請重新連線。", 400, PRIVATE_HEADERS)
+            return HTMLResponse(_message_page("授權表單已更新，請重新連線。"), 400, PRIVATE_HEADERS)
         pending = self.store.pop_pending(ident)
         if not pending:
-            return HTMLResponse("授權請求已失效，請重新連線。", 400, PRIVATE_HEADERS)
+            return HTMLResponse(_message_page("授權請求已失效，請重新連線。"), 400, PRIVATE_HEADERS)
         fields = {"iss": self.cfg.issuer, "state": pending.get("state")}
         if form.get("decision") == "allow":
             subject = await self.authenticator(request)
             if not subject:
-                return HTMLResponse("請先登入貪吃狗後再重新連線。", 401, PRIVATE_HEADERS)
+                return HTMLResponse(_message_page("請先登入貪吃狗後再重新連線。"), 401, PRIVATE_HEADERS)
             code = secrets.token_urlsafe(32)
             payload = dict(pending, subject=subject)
             self.store.put_code(_hash(code), time.time() + self.cfg.code_lifetime, payload)

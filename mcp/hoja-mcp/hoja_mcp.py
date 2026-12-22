@@ -1,9 +1,10 @@
-"""Hoja diary MCP (read-only skeleton): whoami + search_places.
+"""Hoja diary MCP (read-only): whoami + search_places.
 
-Data layer is an interface. InMemoryPlaceRepository below is a clearly
-labelled mock for local verification only; production must inject a
-repository backed by the existing PostgreSQL diary tables. Nothing here
-touches production data or secrets.
+Production injects PostgresPlaceRepository (place_repository.py), which
+reads the existing Hoja PostgreSQL diary tables scoped to the authorized
+subject. InMemoryPlaceRepository is a clearly labelled mock used only
+when no database is configured; search results carry ``data_source`` so
+mock data can never pass as real diary data.
 """
 from __future__ import annotations
 
@@ -26,6 +27,8 @@ class PlaceRepository(Protocol):
 
 class InMemoryPlaceRepository:
     """MOCK data for local tests only — not production diary data."""
+
+    data_source = "mock"
 
     def __init__(self, places: Optional[list[dict]] = None):
         self.places = places if places is not None else [
@@ -78,7 +81,8 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
         c = claims(ctx)
         if not c:
             return {"error": "unauthorized"}
-        return {"places": repository.search(c["sub"], query, limit)}
+        return {"places": repository.search(c["sub"], query, limit),
+                "data_source": getattr(repository, "data_source", "unknown")}
 
     app = mcp.streamable_http_app()
     app.router.routes.extend(oauth_routes(provider))
@@ -103,6 +107,28 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
             return await self.inner(scope, receive, send)
 
     return AuthGate(app), provider
+
+
+def build_repository_from_env():
+    """Postgres repository when DB env is configured, else labelled mock.
+
+    Entrypoint example::
+
+        repository = build_repository_from_env()
+        app, provider = build_app(config, store, authenticator,
+                                  repository, diary_resource)
+
+    DB env names match web/main.py: DATABASE_URL, or POSTGRES_DB /
+    POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_HOST / POSTGRES_PORT.
+    """
+    from place_repository import repository_from_env
+
+    repository = repository_from_env()
+    if repository is None:
+        print("WARNING: no diary database configured; "
+              "search_places serves MOCK data (data_source=mock)", flush=True)
+        return InMemoryPlaceRepository()
+    return repository
 
 
 if __name__ == "__main__":
