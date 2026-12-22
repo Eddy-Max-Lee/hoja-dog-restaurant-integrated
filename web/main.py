@@ -2517,18 +2517,45 @@ def _line_oauth_state_serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(app.secret_key, salt="hoja-line-oauth-state")
 
 
-def _build_line_oauth_state(payload: dict) -> str:
-    """Stateless, server-signed OAuth state.
+def _build_line_oauth_state(payload: dict, nonce: str | None = None) -> str:
+    """Server-signed OAuth state carrying the flow context.
 
-    The session cookie set during the cross-site redirect chain
-    (Muse app -> consent -> /u/redirect -> LINE -> callback) is not
-    reliably sent back by embedded browsers, which made the callback
-    fail with "Invalid LINE OAuth state". A signed token carrying the
-    flow context (including `next`) removes the cookie dependency
-    while keeping CSRF protection: only this server can mint a valid
-    state, and it expires after LINE_OAUTH_STATE_MAX_AGE seconds.
+    The signature only proves this server minted the state; it does
+    NOT prove the callback comes from the browser that started the
+    login. Browser binding comes from the nonce: the caller stores
+    the same nonce in the session cookie and the callback requires
+    both the signature and a matching session nonce (login-CSRF
+    protection, per LINE Login guidance). The signed payload safely
+    carries `next` etc. and expires after LINE_OAUTH_STATE_MAX_AGE.
     """
-    return _line_oauth_state_serializer().dumps({"nonce": secrets.token_urlsafe(16), **payload})
+    return _line_oauth_state_serializer().dumps(
+        {"nonce": nonce or secrets.token_urlsafe(16), **payload}
+    )
+
+
+def _line_oauth_restart_page(next_path: str = "") -> tuple[str, int]:
+    """Friendly dead-end when the login session cookie was lost.
+
+    Never completes the login in this state; instead offer to restart
+    the flow (preserving a validated `next`) and suggest an external
+    browser if an embedded browser keeps dropping the cookie.
+    """
+    restart = "/u/redirect"
+    if _is_safe_next_path(next_path):
+        restart = f"/u/redirect?{urlencode({'next': next_path})}"
+    html = (
+        "<!doctype html><html lang=\"zh-Hant\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>登入狀態遺失</title></head><body>"
+        "<h1>登入狀態遺失</h1>"
+        "<p>這次 LINE 登入無法確認是從同一個瀏覽器發起的，"
+        "為了帳號安全，我們沒有完成登入。請重新開始一次。</p>"
+        f"<p><a href=\"{xml_escape(restart, quote=True)}\">重新登入</a></p>"
+        "<p>如果你是在 app 的內嵌瀏覽器裡反覆遇到這個畫面，"
+        "請改用外部瀏覽器（例如 Safari 或 Chrome）開啟後再試一次。</p>"
+        "</body></html>"
+    )
+    return html, 400
 
 
 def _parse_line_oauth_state(state: str) -> dict | None:
@@ -3324,6 +3351,7 @@ def line_redirect():
     if not channel_id:
         return "LINE_LOGIN_CHANNEL_ID (or LINE_CHANNEL_ID) is not configured", 500
 
+    nonce = secrets.token_urlsafe(16)
     state = _build_line_oauth_state({
         "has_center": has_query_center,
         "via": via,
@@ -3335,7 +3363,8 @@ def line_redirect():
         "focus_title": focus_title,
         "focus_address": focus_address,
         "next": next_path,
-    })
+    }, nonce=nonce)
+    session["line_oauth_nonce"] = nonce
     session["line_oauth_state"] = state
     session["line_oauth_has_center"] = has_query_center
     session["line_oauth_via"] = via
@@ -3407,23 +3436,38 @@ def line_redirect_callback():
     code = request.args.get("code", "")
     state = request.args.get("state", "")
     expected_state = session.pop("line_oauth_state", "")
-    # Prefer the signed stateless state; fall back to the session copy
-    # for logins started before this change.
+    session_nonce = session.pop("line_oauth_nonce", "")
+    # Browser binding is mandatory: a valid signature alone does not
+    # prove this callback belongs to the browser that started login.
+    # Accept only (a) signed state whose nonce matches the session
+    # nonce, or (b) a pre-signed-state login whose state exactly
+    # matches the session copy. Anything else is refused, never
+    # completed.
     oauth_ctx = _parse_line_oauth_state(state)
-    if oauth_ctx is None and expected_state and state == expected_state:
+    if oauth_ctx is not None:
+        nonce_ok = bool(session_nonce) and hmac.compare_digest(
+            str(oauth_ctx.get("nonce", "")), str(session_nonce)
+        )
+        if not nonce_ok:
+            print(
+                "[line-oauth] callback-nonce-mismatch "
+                f"session_nonce_set={bool(session_nonce)}"
+            )
+            return _line_oauth_restart_page(str(oauth_ctx.get("next", "") or ""))
+    elif expected_state and hmac.compare_digest(state, expected_state):
         oauth_ctx = {}
+    else:
+        print(
+            "[line-oauth] callback-invalid-state "
+            f"expected_set={bool(expected_state)} got={state[:8]}"
+        )
+        return _line_oauth_restart_page()
     # Stash for the post-login section below.
     session["_line_oauth_ctx"] = oauth_ctx or {}
 
     if not code:
         print("[line-oauth] callback-missing-code")
         return "Missing authorization code", 400
-    if oauth_ctx is None:
-        print(
-            "[line-oauth] callback-invalid-state "
-            f"expected_set={bool(expected_state)} got={state[:8]}"
-        )
-        return "Invalid LINE OAuth state", 400
 
     channel_id = _line_login_channel_id()
     channel_secret = _line_login_channel_secret()
