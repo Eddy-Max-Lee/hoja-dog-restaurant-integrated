@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 sys.path.append(os.path.dirname(__file__))
 
-from quota_policy import is_new_user_unlimited
+from quota_policy import is_new_user_unlimited, is_platinum_member
 from google_maps_domains import GOOGLE_DOMAINS
 
 from notebook_access import (resolve_notebook as authorized_notebook, list_notebooks as authorized_notebooks,
@@ -770,7 +770,7 @@ def _is_daily_quota_limited_user(line_user_id: str) -> bool:
     try:
         conn = _get_db_connection()
         try:
-            if is_new_user_unlimited(conn, subject_user_id):
+            if is_platinum_member(conn, subject_user_id) or is_new_user_unlimited(conn, subject_user_id):
                 return False
         finally:
             conn.close()
@@ -3100,12 +3100,6 @@ def build_place_reply(
     """Build the shared-import reply without leaking global reuse information."""
     data = place_data if isinstance(place_data, dict) else {}
     messages = []
-    if import_result is not None and import_result.is_notebook_duplicate:
-        # This must stay as an independent first text message: users may forward
-        # the following card, but the warning is specific to this import.
-        messages.append(TextSendMessage(text=DUPLICATE_WARNING))
-
-    messages.append(TextSendMessage(text=_build_restaurant_copy_text(data)))
     card_labels = list(labels or [])
     if import_result is not None and import_result.place_type is not PlaceType.UNKNOWN:
         card_labels = [import_result.place_type.value, *card_labels]
@@ -3122,6 +3116,11 @@ def build_place_reply(
     )
     if action_flex:
         messages.append(action_flex)
+    else:
+        # Keep a readable fallback when no map or card content can be rendered.
+        if import_result is not None and import_result.is_notebook_duplicate:
+            messages.append(TextSendMessage(text=DUPLICATE_WARNING))
+        messages.append(TextSendMessage(text=_build_restaurant_copy_text(data)))
     return messages
 
 
@@ -6273,8 +6272,6 @@ def _run_url_message_job(
             sid = str(reply.get("place_carousel_sid"))
             state = MULTI_SELECT_STATE.get(sid) or _get_multi_select_state(sid)
             message = _build_place_carousel_flex(state) if state else TextSendMessage(PLACE_CAROUSEL_EXPIRED_REPLY)
-            if state and len(state.get("rows") or []) == 1:
-                message = [TextSendMessage(_build_restaurant_copy_text(state["rows"][0])), message]
         elif isinstance(reply, dict) and reply.get("multi_select_sid"):
             sid = str(reply.get("multi_select_sid"))
             state = MULTI_SELECT_STATE.get(sid) or _get_multi_select_state(sid)

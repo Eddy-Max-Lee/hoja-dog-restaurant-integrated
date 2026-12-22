@@ -41,3 +41,12 @@ def is_new_user_unlimited(conn, line_user_id):
         unlimited = bool(cur.fetchone()[0])
     conn.commit()
     return unlimited
+
+
+def is_platinum_member(conn, line_user_id):
+    """Return whether the user's persisted membership grants unlimited quota."""
+    with conn.cursor() as cur:
+        cur.execute('''SELECT membership_tier = 'platinum'
+            FROM hoja_user_quota_profiles WHERE line_user_id=%s''', (line_user_id,))
+        row = cur.fetchone()
+    return bool(row and row[0])
