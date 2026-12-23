@@ -22,7 +22,8 @@ DIARY_SCOPES = ["diary:read", "diary:write", "group:share"]
 
 
 class PlaceRepository(Protocol):
-    def search(self, subject: str, query: str, limit: int) -> list[dict]: ...
+    def search(self, subject: str, query: str, limit: int,
+               offset: int = 0) -> list[dict]: ...
 
 
 class InMemoryPlaceRepository:
@@ -38,12 +39,14 @@ class InMemoryPlaceRepository:
              "diary": "TIPSSE美食街", "owner": "hoja:group:tipsse"},
         ]
 
-    def search(self, subject: str, query: str, limit: int) -> list[dict]:
+    def search(self, subject: str, query: str, limit: int,
+               offset: int = 0) -> list[dict]:
         q = query.strip().lower()
         hits = [p for p in self.places
                 if not q or q in p["name"].lower() or q in p["area"].lower()
                 or any(q in t.lower() for t in p["tags"])]
-        return hits[: max(1, min(limit, 50))]
+        offset = max(0, offset)
+        return hits[offset: offset + max(1, min(limit, 51))]
 
 
 def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
@@ -77,11 +80,19 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
 
     @mcp.tool(structured_output=True,
               annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def search_places(query: str, limit: int = 20, ctx: Context = None) -> dict[str, Any]:
+    def search_places(query: str, limit: int = 20, offset: int = 0,
+                      ctx: Context = None) -> dict[str, Any]:
+        """搜尋使用者有權限的食記地點。query 傳空字串代表全部。
+        每次最多 50 筆;has_more 為 true 時,帶 next_offset 再查下一頁。"""
         c = claims(ctx)
         if not c:
             return {"error": "unauthorized"}
-        return {"places": repository.search(c["sub"], query, limit),
+        limit = max(1, min(limit, 50))
+        offset = max(0, offset)
+        hits = repository.search(c["sub"], query, limit + 1, offset)
+        has_more = len(hits) > limit
+        return {"places": hits[:limit], "has_more": has_more,
+                "next_offset": offset + limit if has_more else None,
                 "data_source": getattr(repository, "data_source", "unknown")}
 
     app = mcp.streamable_http_app()

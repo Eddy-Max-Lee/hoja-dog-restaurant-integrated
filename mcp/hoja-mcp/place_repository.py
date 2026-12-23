@@ -2,10 +2,10 @@
 
 Data model (shared with web/main.py and bot/src/hoja_place_core):
 
-* ``hoja_notebooks`` is the notebook registry. A user may read a notebook
-  when they own it (``owner_user_id`` = their LINE user id) or are a member
-  (``hoja_notebook_members``). Notebooks the user hid
-  (``hoja_notebook_hidden``) are excluded when that table exists.
+* ``hoja_notebooks`` is the notebook registry. Read access is the same rule
+  web and recorder use (``ACCESS_PREDICATE`` in bot/src/notebook_access.py):
+  own personal notebook, or member of a group notebook, and not hidden.
+  A failing access query raises; it never widens access.
 * Storage version 1 notebooks keep places in a per-notebook legacy review
   table named by ``source_table_name`` (shop_name/address/conclusion/...).
 * Storage version 2 notebooks use the normalized ``hoja_notebook_places``
@@ -26,6 +26,18 @@ from typing import Callable, Optional
 
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 _SUBJECT = re.compile(r"^hoja:user:([A-Za-z0-9_:\-]{1,128})$")
+
+# Copy of notebook_access.ACCESS_PREDICATE (a test keeps the two identical).
+ACCESS_PREDICATE = """(
+ (n.notebook_type = 'personal' AND n.owner_user_id = %(user_id)s)
+ OR (n.notebook_type = 'group' AND EXISTS (
+   SELECT 1 FROM hoja_notebook_members m
+   WHERE m.notebook_id = n.notebook_id AND m.line_user_id = %(user_id)s
+ ))
+) AND NOT EXISTS (
+ SELECT 1 FROM hoja_notebook_hidden h
+ WHERE h.notebook_id = n.notebook_id AND h.line_user_id = %(user_id)s
+)"""
 
 _LEGACY_COLUMNS = (
     "id", "shop_name", "address", "conclusion", "recomm_dish", "contact",
@@ -62,35 +74,14 @@ class PostgresPlaceRepository:
     def _accessible_notebooks(self, conn, line_user_id: str) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT n.notebook_id, n.notebook_name, n.notebook_type,
-                       n.owner_user_id, n.source_table_name, n.storage_version
-                FROM hoja_notebooks n
-                LEFT JOIN hoja_notebook_members m
-                       ON m.notebook_id = n.notebook_id
-                WHERE n.owner_user_id = %s OR m.line_user_id = %s
-                """,
-                (line_user_id, line_user_id),
+                "SELECT n.notebook_id, n.notebook_name, n.notebook_type, "
+                "n.owner_user_id, n.source_table_name, n.storage_version "
+                "FROM hoja_notebooks n WHERE " + ACCESS_PREDICATE +
+                " ORDER BY CASE WHEN n.notebook_type = 'personal' THEN 0 ELSE 1 END, "
+                "n.notebook_name, n.notebook_id",
+                {"user_id": line_user_id},
             )
-            notebooks = _rows(cur)
-        seen, unique = set(), []
-        for nb in notebooks:
-            if nb["notebook_id"] not in seen:
-                seen.add(nb["notebook_id"])
-                unique.append(nb)
-        # Exclude notebooks the user hid, when the table exists.
-        try:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT notebook_id FROM hoja_notebook_hidden "
-                    "WHERE line_user_id = %s",
-                    (line_user_id,),
-                )
-                hidden = {r["notebook_id"] for r in _rows(cur)}
-            unique = [nb for nb in unique if nb["notebook_id"] not in hidden]
-        except Exception:
-            conn.rollback()
-        return unique
+            return _rows(cur)
 
     def _search_normalized(self, conn, notebook, pattern, limit):
         with conn.cursor() as cur:
@@ -104,7 +95,7 @@ class PostgresPlaceRepository:
                   AND p.merged_into_place_id IS NULL
                   AND (%s IS NULL OR p.display_name ILIKE %s
                        OR p.formatted_address ILIKE %s OR np.user_note ILIKE %s)
-                ORDER BY COALESCE(np.sort_order, 2147483647), np.created_at
+                ORDER BY COALESCE(np.sort_order, 2147483647), np.created_at, p.place_id
                 LIMIT %s
                 """,
                 (notebook["notebook_id"], pattern, pattern, pattern, pattern, limit),
@@ -148,9 +139,10 @@ class PostgresPlaceRepository:
             where = "WHERE (" + " OR ".join(f'"{c}" ILIKE %s' for c in searchable) + ")"
             params = [pattern] * len(searchable)
         select = ", ".join(f'"{c}"' for c in columns)
+        order = '"id"' if "id" in available else "ctid"
         with conn.cursor() as cur:
             cur.execute(
-                f'SELECT {select} FROM "{table}" {where} LIMIT %s',
+                f'SELECT {select} FROM "{table}" {where} ORDER BY {order} LIMIT %s',
                 (*params, limit),
             )
             rows = _rows(cur)
@@ -175,20 +167,23 @@ class PostgresPlaceRepository:
         ]
 
     # -- PlaceRepository interface ---------------------------------------
-    def search(self, subject: str, query: str, limit: int) -> list[dict]:
+    def search(self, subject: str, query: str, limit: int,
+               offset: int = 0) -> list[dict]:
         line_user_id = line_user_id_from_subject(subject)
         if not line_user_id:
             return []
-        limit = max(1, min(int(limit or 20), 50))
+        limit = max(1, min(int(limit or 20), 51))  # 50 + has_more probe
+        offset = max(0, int(offset or 0))
+        end = offset + limit
         q = (query or "").strip()
         pattern = f"%{q}%" if q else None
         conn = self._connect()
         try:
             results: list[dict] = []
             for notebook in self._accessible_notebooks(conn, line_user_id):
-                if len(results) >= limit:
+                if len(results) >= end:
                     break
-                remaining = limit - len(results)
+                remaining = end - len(results)
                 version = notebook.get("storage_version")
                 if str(version) == "2" and self._cutover_ready:
                     results += self._search_normalized(conn, notebook, pattern, remaining)
@@ -198,7 +193,7 @@ class PostgresPlaceRepository:
                     continue
                 else:
                     results += self._search_legacy(conn, notebook, pattern, remaining)
-            return results[:limit]
+            return results[offset:end]
         finally:
             conn.close()
 

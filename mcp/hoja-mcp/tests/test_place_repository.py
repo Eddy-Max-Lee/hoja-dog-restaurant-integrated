@@ -13,7 +13,8 @@ from starlette.applications import Starlette
 
 from hoja_auth import AuthConfig, HojaAuthorization, SQLiteStore, oauth_routes
 from hoja_mcp import InMemoryPlaceRepository
-from place_repository import PostgresPlaceRepository, line_user_id_from_subject
+from place_repository import (ACCESS_PREDICATE, PostgresPlaceRepository,
+                              line_user_id_from_subject)
 
 ISSUER = "https://twtools.xyz"
 
@@ -47,7 +48,8 @@ class FakeConn:
         {"notebook_id": "nb3", "notebook_name": "別人的", "notebook_type": "personal",
          "owner_user_id": "U2", "source_table_name": "U2", "storage_version": 1},
     ]
-    MEMBERS = {("nb2", "U1")}
+    # ("nb3", "U1") is a stray member row on someone else's personal notebook.
+    MEMBERS = {("nb2", "U1"), ("nb3", "U1")}
     TABLES = {
         "U1": [{"id": 1, "shop_name": "阿婆拉麵", "address": "台北市中正區",
                 "conclusion": "湯頭好", "recomm_dish": "醬油拉麵", "contact": "",
@@ -79,12 +81,13 @@ class FakeConn:
 
     def respond(self, sql, params):
         if "FROM hoja_notebooks" in sql:
-            uid = params[0]
+            assert ACCESS_PREDICATE in sql
+            uid = params["user_id"]
             rows = [dict(nb) for nb in self.NOTEBOOKS
-                    if nb["owner_user_id"] == uid or (nb["notebook_id"], uid) in self.MEMBERS]
-            return [(k,) for k in rows[0]], rows if rows else []
-        if "hoja_notebook_hidden" in sql:
-            return [("notebook_id",)], []
+                    if (nb["notebook_type"] == "personal" and nb["owner_user_id"] == uid)
+                    or (nb["notebook_type"] == "group"
+                        and (nb["notebook_id"], uid) in self.MEMBERS)]
+            return [(k,) for k in self.NOTEBOOKS[0]], rows
         if "information_schema.columns" in sql:
             cols = list(self.TABLES[params[0]][0].keys())
             return [("column_name",)], [{"column_name": c} for c in cols]
@@ -117,6 +120,16 @@ class PlaceRepositoryTests(unittest.TestCase):
                          ["山海咖啡"])
         self.assertEqual(len(repo().search("hoja:user:U1", "", 1)), 1)
         self.assertEqual(len(repo().search("hoja:user:U1", "", 500)), 3)
+
+    def test_access_rule_matches_web(self):
+        source = (Path(__file__).resolve().parents[3] /
+                  "bot/src/notebook_access.py").read_text()
+        self.assertIn(ACCESS_PREDICATE, source)
+
+    def test_offset_pages_through_everything(self):
+        names = [p["name"] for i in range(4)
+                 for p in repo().search("hoja:user:U1", "", 1, i)]
+        self.assertEqual(names, ["阿婆拉麵", "山海咖啡", "群組拉麵"])
 
     def test_result_shape_and_source(self):
         hit = repo().search("hoja:user:U1", "阿婆", 5)[0]
