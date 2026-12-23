@@ -1,7 +1,7 @@
 # Hoja Diary MCP（授權骨架）
 
-多使用者食記 MCP 的最小骨架：通用 OAuth 2.1 授權核心 + 唯讀工具
-`whoami`、`search_places`。與既有 `mcp/foodcall-mcp`（ChatGPT FoodCall
+多使用者食記 MCP：通用 OAuth 2.1 授權核心 + 工具 `whoami`、
+`search_places`、`report_place_status`（需 `diary:write`）。與既有 `mcp/foodcall-mcp`（ChatGPT FoodCall
 電話訂餐，單使用者）分開 endpoint/resource/scope，token audience 隔離。
 
 ## 檔案
@@ -40,3 +40,21 @@ python tests/smoke_mcp.py
 4. 網域、TLS、Nginx location、systemd 服務。
 
 完整計劃見 `docs/muse-mcp-integration-plan.md`。
+
+## 倒店過濾與呈現指導
+
+- 營業狀態存在 overlay 表 `hoja_place_status`（以正規化店名+地址為 key，
+  涵蓋 v1/v2 食記、多本食記副本共用一份狀態），稽核在
+  `hoja_place_status_reports`。部署時依序跑
+  `migrations/001_place_business_status.sql` 與
+  `migrations/002_seed_miyudomi_closed.sql`（米與多蜜東興店歇業種子）；
+  未跑 migration 時所有店家視為 `unknown`、不排除任何店，
+  `report_place_status` 第一次寫入時也會自動建表。
+- `search_places` 預設排除 `permanently_closed`
+  （`include_closed=true` 才列出），被排除的店在 `excluded_closed`
+  附證據與替代分店；回傳的 `presentation` 區塊指導 Muse 列出
+  店名/地址/招牌菜/心得/原始貼文、不列內部欄位、狀態未知或過舊時
+  推薦前先查證、查證到歇業用 `report_place_status` 回報。
+- 防誤報：單一歇業回報只進 `reported_closed`；食記擁有者
+  `confirm=true` 或第二位不同使用者回報後才正式排除。封存不刪食記，
+  恢復營業可由擁有者回報 `open` 復原。
