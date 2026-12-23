@@ -1,9 +1,10 @@
-"""Hoja diary MCP (read-only skeleton): whoami + search_places.
+"""Hoja diary MCP (read-only): whoami + search_places.
 
-Data layer is an interface. InMemoryPlaceRepository below is a clearly
-labelled mock for local verification only; production must inject a
-repository backed by the existing PostgreSQL diary tables. Nothing here
-touches production data or secrets.
+Production injects PostgresPlaceRepository (place_repository.py), which
+reads the existing Hoja PostgreSQL diary tables scoped to the authorized
+subject. InMemoryPlaceRepository is a clearly labelled mock used only
+when no database is configured; search results carry ``data_source`` so
+mock data can never pass as real diary data.
 """
 from __future__ import annotations
 
@@ -21,11 +22,14 @@ DIARY_SCOPES = ["diary:read", "diary:write", "group:share"]
 
 
 class PlaceRepository(Protocol):
-    def search(self, subject: str, query: str, limit: int) -> list[dict]: ...
+    def search(self, subject: str, query: str, limit: int,
+               offset: int = 0) -> list[dict]: ...
 
 
 class InMemoryPlaceRepository:
     """MOCK data for local tests only — not production diary data."""
+
+    data_source = "mock"
 
     def __init__(self, places: Optional[list[dict]] = None):
         self.places = places if places is not None else [
@@ -35,12 +39,14 @@ class InMemoryPlaceRepository:
              "diary": "TIPSSE美食街", "owner": "hoja:group:tipsse"},
         ]
 
-    def search(self, subject: str, query: str, limit: int) -> list[dict]:
+    def search(self, subject: str, query: str, limit: int,
+               offset: int = 0) -> list[dict]:
         q = query.strip().lower()
         hits = [p for p in self.places
                 if not q or q in p["name"].lower() or q in p["area"].lower()
                 or any(q in t.lower() for t in p["tags"])]
-        return hits[: max(1, min(limit, 50))]
+        offset = max(0, offset)
+        return hits[offset: offset + max(1, min(limit, 51))]
 
 
 def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
@@ -74,11 +80,20 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
 
     @mcp.tool(structured_output=True,
               annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def search_places(query: str, limit: int = 20, ctx: Context = None) -> dict[str, Any]:
+    def search_places(query: str, limit: int = 20, offset: int = 0,
+                      ctx: Context = None) -> dict[str, Any]:
+        """搜尋使用者有權限的食記地點。query 傳空字串代表全部。
+        每次最多 50 筆;has_more 為 true 時,帶 next_offset 再查下一頁。"""
         c = claims(ctx)
         if not c:
             return {"error": "unauthorized"}
-        return {"places": repository.search(c["sub"], query, limit)}
+        limit = max(1, min(limit, 50))
+        offset = max(0, offset)
+        hits = repository.search(c["sub"], query, limit + 1, offset)
+        has_more = len(hits) > limit
+        return {"places": hits[:limit], "has_more": has_more,
+                "next_offset": offset + limit if has_more else None,
+                "data_source": getattr(repository, "data_source", "unknown")}
 
     app = mcp.streamable_http_app()
     app.router.routes.extend(oauth_routes(provider))
@@ -103,6 +118,28 @@ def build_app(config: AuthConfig, store: SQLiteStore, authenticator,
             return await self.inner(scope, receive, send)
 
     return AuthGate(app), provider
+
+
+def build_repository_from_env():
+    """Postgres repository when DB env is configured, else labelled mock.
+
+    Entrypoint example::
+
+        repository = build_repository_from_env()
+        app, provider = build_app(config, store, authenticator,
+                                  repository, diary_resource)
+
+    DB env names match web/main.py: DATABASE_URL, or POSTGRES_DB /
+    POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_HOST / POSTGRES_PORT.
+    """
+    from place_repository import repository_from_env
+
+    repository = repository_from_env()
+    if repository is None:
+        print("WARNING: no diary database configured; "
+              "search_places serves MOCK data (data_source=mock)", flush=True)
+        return InMemoryPlaceRepository()
+    return repository
 
 
 if __name__ == "__main__":

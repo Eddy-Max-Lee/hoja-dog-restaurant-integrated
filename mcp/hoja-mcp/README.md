@@ -8,8 +8,11 @@
 
 - `hoja_auth.py`：授權核心（client registry CIMD+DCR、同意頁、PKCE、
   refresh 輪換/撤銷、Store 介面 + SQLite 實作、TokenVerifier）。
-- `hoja_mcp.py`：食記 MCP app 工廠；資料層 `PlaceRepository` 介面，
-  `InMemoryPlaceRepository` 為本地 mock，生產須注入 PostgreSQL 實作。
+- `hoja_mcp.py`：食記 MCP app 工廠；`build_repository_from_env()` 依環境
+  選生產 repository 或標示清楚的 mock，搜尋結果帶 `data_source`。
+- `place_repository.py`：生產 `PostgresPlaceRepository`，讀既有食記
+  PostgreSQL（`hoja_notebooks` 權限範圍內的個人／群組食記；v1 legacy
+  review table、v2 正規化表比照 web 的 cutover 開關）。
 - `tests/test_hoja_auth.py`：授權流程測試。
 - `tests/smoke_mcp.py`：真實 Streamable HTTP client smoke。
 
@@ -30,7 +33,10 @@ python tests/smoke_mcp.py
    secret 必須與 web 共用同一份；`AuthConfig.login_url` 設
    `https://twtools.xyz/u/redirect`，未登入的同意頁會自動跳 LINE 登入、
    登入後帶回 `/oauth/consent`。用戶入口是帳號頁的「加入 Muse」按鈕。
-3. `Store` 與 `PlaceRepository` 的 PostgreSQL 實作。
+3. `PlaceRepository` 用 `build_repository_from_env()`：設定 `DATABASE_URL`
+   或 web 既有的 `POSTGRES_DB/USER/PASSWORD/HOST/PORT` 即讀真實食記；
+   未設定時退回 mock 並在 log 警告、結果 `data_source=mock`。
+   `Store` 的 PostgreSQL 實作仍待接。
 4. 網域、TLS、Nginx location、systemd 服務。
 
 完整計劃見 `docs/muse-mcp-integration-plan.md`。
